@@ -198,18 +198,46 @@
         }
 
 
-        /* 開票總覽牆：所有幹部同時看、投影大字、票數跳動閃爍 */
-        body #results-overview{margin-bottom:22px}
-        body .wall-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-        body .wall-head h3{font-size:clamp(20px,2.6vw,28px);font-weight:900;color:var(--ink)}
-        body .wall-head .wall-turnout{font-size:clamp(16px,2vw,20px);font-weight:900;color:#0f766e}
-        body #overview-wall{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-        @media(min-width:768px){body #overview-wall{grid-template-columns:repeat(3,1fr);gap:14px}}
-        @media(min-width:1100px){body #overview-wall{grid-template-columns:repeat(5,1fr)}}
+        /* 開票橫幅壓縮：讓總覽牆首屏一頁看完、不滑動 */
+        body main{padding-top:14px}
+        body #view-results>div:first-child{padding:12px 20px!important;margin-bottom:12px!important}
+        body #results-class-title{font-size:clamp(20px,2.6vw,28px);margin:2px 0 0}
+        body #view-results>div:first-child p{display:none}
+        body #results-voted-count,body #results-turnout-rate{font-size:clamp(24px,3vw,34px)}
+        body #view-results>div:first-child>div.relative>div:first-child>div:first-child{font-size:11px;padding:2px 10px}
+        @media(max-width:640px){body #phase-stepper{display:none!important}body .wall-turnout{display:none}}
+        /* 開票總覽牆：所有幹部同時看、投影大字、票數跳動閃爍；高度貼合視窗一頁看完 */
+        body #results-overview{margin-bottom:22px;display:flex;flex-direction:column}
+        body .wall-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+        body .wall-head h3{font-size:clamp(19px,2.4vw,26px);font-weight:900;color:var(--ink)}
+        body .wall-head .wall-turnout{font-size:clamp(15px,1.9vw,19px);font-weight:900;color:#0f766e}
+        body .wall-fs-btn{border:0;cursor:pointer;border-radius:999px;padding:7px 16px;min-height:34px;
+            font-size:13.5px;font-weight:900;color:#fff;background:var(--deep);
+            box-shadow:0 10px 20px -10px rgba(67,56,202,.65)}
+        body .wall-fs-btn:active{transform:scale(.96)}
+        body #overview-wall{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(5,minmax(0,1fr));gap:10px;flex:none;min-height:0}
+        @media(min-width:768px){body #overview-wall{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:12px}}
+        @media(min-width:1100px){body #overview-wall{grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}}
+        body #overview-wall.wall-compact .wall-cell{padding:7px 10px;border-radius:14px}
+        body #overview-wall.wall-compact .wall-pos{font-size:12px}
+        body #overview-wall.wall-compact .wall-leader{font-size:15px}
+        body #overview-wall.wall-compact .wall-votes{font-size:21px}
+        body #overview-wall.wall-compact .wall-rate{font-size:12px}
+        body #overview-wall.wall-compact .wall-gap{font-size:11px}
+        body #overview-wall.wall-compact .wall-cell .wall-nums{margin-bottom:4px;gap:4px}
+        body #results-overview:fullscreen #overview-wall{flex:1;height:auto!important}
+        body #results-overview:fullscreen{padding:20px 24px;margin:0;
+            background:linear-gradient(135deg,#fefce8,#ecfdf5 35%,#e0f2fe 70%,#ede9fe)}
+        body #results-overview:fullscreen .wall-pos{font-size:clamp(16px,2.4vh,22px)}
+        body #results-overview:fullscreen .wall-leader{font-size:clamp(22px,3.6vh,34px)}
+        body #results-overview:fullscreen .wall-votes{font-size:clamp(36px,6vh,58px)}
+        body #results-overview:fullscreen .wall-rate{font-size:clamp(17px,2.6vh,24px)}
+        body #results-overview:fullscreen .wall-gap{font-size:clamp(14px,2.2vh,19px)}
         body .wall-cell{
-            text-align:left;border:0;cursor:pointer;color:#fff;border-radius:20px;padding:16px;
+            text-align:left;border:0;cursor:pointer;color:#fff;border-radius:20px;padding:clamp(10px,1.8vh,16px);
             box-shadow:0 16px 30px -16px rgba(30,27,75,.55);
-            transition:transform .15s ease,box-shadow .15s ease;min-width:0;
+            transition:transform .15s ease,box-shadow .15s ease;min-width:0;min-height:0;overflow:hidden;
+            display:flex;flex-direction:column;
         }
         body .wall-cell:hover{transform:translateY(-3px)}
         body .wall-cell:active{transform:scale(.98)}
@@ -218,15 +246,17 @@
         body .wall-cell.w2{background:linear-gradient(135deg,#14532d,#15803d 60%,#65a30d)}
         body .wall-cell.w3{background:linear-gradient(135deg,#4c1d95,#6d28d9 60%,#4338ca)}
         body .wall-cell.w4{background:linear-gradient(135deg,#1e3a8a,#0369a1 60%,#0d9488)}
-        body .wall-pos{font-size:16px;font-weight:900;letter-spacing:.02em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        body .wall-leader{font-size:clamp(20px,2.2vw,26px);font-weight:900;line-height:1.25;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        body .wall-pos{font-size:clamp(13.5px,2vh,16px);font-weight:900;letter-spacing:.02em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        body .wall-leader{font-size:clamp(17px,2.9vh,26px);font-weight:900;line-height:1.2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         body .wall-leader .wall-tag{font-size:11px;font-weight:900;background:#fbbf24;color:#451a03;border-radius:999px;padding:2px 8px;vertical-align:middle;margin-left:6px}
-        body .wall-nums{display:flex;align-items:baseline;gap:8px;margin-top:2px;flex-wrap:wrap}
-        body .wall-votes{font-size:clamp(30px,3.4vw,42px);font-weight:900;line-height:1.05;color:#fde68a}
-        body .wall-rate{font-size:17px;font-weight:900;color:#99f6e4}
-        body .wall-gap{font-size:13.5px;font-weight:800;color:#dbeafe}
+        body .wall-nums{display:flex;align-items:baseline;gap:8px;margin-top:1px;flex-wrap:wrap}
+        body .wall-votes{font-size:clamp(25px,4.6vh,42px);font-weight:900;line-height:1.05;color:#fde68a}
+        body .wall-rate{font-size:clamp(14px,2.1vh,17px);font-weight:900;color:#99f6e4}
+        body .wall-gap{font-size:clamp(12px,1.8vh,13.5px);font-weight:800;color:#dbeafe}
         body .wall-gap.tie{color:#fca5a5}
-        body .wall-track{height:12px;background:rgba(255,255,255,.22);border-radius:999px;overflow:hidden;margin-top:10px}
+        body .wall-track{height:clamp(8px,1.5vh,12px);background:rgba(255,255,255,.22);border-radius:999px;overflow:hidden;margin-top:auto;padding-top:0;flex-shrink:0}
+        body .wall-cell .wall-nums{margin-bottom:8px}
+        body .wall-pos,body .wall-leader,body .wall-nums,body .wall-locked{flex-shrink:0}
         body .wall-bar{height:100%;border-radius:999px;background:linear-gradient(90deg,#fbbf24,#2dd4bf);transition:width .8s cubic-bezier(.34,1.56,.64,1)}
         body .wall-locked{font-size:17px;font-weight:800;color:#dbeafe;margin-top:8px;line-height:1.5}
         @keyframes wallFlash{0%{box-shadow:0 0 0 0 rgba(251,191,36,.95),0 16px 30px -16px rgba(30,27,75,.55)}100%{box-shadow:0 0 0 14px rgba(251,191,36,0),0 16px 30px -16px rgba(30,27,75,.55)}}
@@ -236,16 +266,54 @@
         body #results-grid>div{scroll-margin-top:150px}
         body #results-grid>div.result-flash{outline:4px solid #f59e0b;outline-offset:3px}
         @media(max-width:640px){
-            body .wall-cell{padding:13px;border-radius:17px}
-            body .wall-pos{font-size:14.5px}
-            body .wall-leader{font-size:18px;white-space:normal}
+            body #view-results>div:first-child{padding:11px 16px!important}
+            body #view-results>div:first-child p{display:none}
+            body #view-results>div:first-child>div.relative>div:first-child>div:first-child{display:none}
+            body #results-class-title{font-size:20px}
+            body #results-voted-count,body #results-turnout-rate{font-size:24px}
+            body .wall-cell{padding:9px 11px;border-radius:15px}
+            body .wall-pos{font-size:13px}
+            body .wall-leader{font-size:16.5px;white-space:nowrap}
             body .wall-leader .wall-tag{font-size:10px;padding:1px 6px;margin-left:4px}
-            body .wall-votes{font-size:30px}
-            body .wall-gap{font-size:12.5px}
+            body .wall-votes{font-size:24px}
+            body .wall-rate{font-size:13px}
+            body .wall-gap{font-size:11.5px}
+            body .wall-cell .wall-nums{margin-bottom:5px;gap:5px}
+            body .wall-locked{font-size:14px;margin-top:4px}
         }
         @media(prefers-reduced-motion:reduce){
             body .wall-cell.wall-flash,body .wall-cell.wall-flash .wall-votes{animation:none}
             body .wall-bar{transition:none}
+        }
+
+        /* 結構備援：CDN 失敗時頂欄/分頁/開票橫幅仍一列排好，總覽牆才進得了首屏 */
+        body>header>div{max-width:80rem;margin-inline:auto}
+        body>header>div>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px}
+        body>header>div>div:first-child>div:first-child{display:flex;align-items:center;gap:12px;min-width:0}
+        body header nav{display:flex;gap:8px;padding-bottom:10px}
+        body header nav .tab-btn{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px}
+        body #phase-stepper{display:flex;align-items:center;gap:6px;padding-bottom:10px}
+        body #phase-stepper .phase-step{flex:1;min-width:0}
+        body main{max-width:80rem;margin-inline:auto;box-sizing:border-box}
+        body #view-results>div:first-child>div.relative{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:nowrap}
+        @media(min-width:1024px){body #view-results>div:first-child>div.relative{flex-direction:row!important}}
+        @media(max-width:1023px){body #view-results>div:first-child>div.relative{flex-direction:column;align-items:stretch}}
+        @media(max-width:640px){
+            body>header>div{padding:6px 14px 8px}
+            body header nav{padding-bottom:6px}
+            body .tab-btn{min-height:32px}
+            body #view-results>div:first-child>div.relative{gap:6px}
+            body #view-results>div:first-child>div.relative>div:last-child{padding:6px 12px!important;justify-content:center}
+            body #view-results>div:first-child>div:last-child{height:8px;margin-top:8px}
+        }
+        body #view-results>div:first-child>div.relative>div:first-child{min-width:0}
+        body #view-results>div:first-child>div.relative>div:last-child{display:flex;align-items:center;gap:22px;flex-shrink:0;padding:10px 16px!important}
+        body #results-turnout-bar{height:100%}
+        body #view-results>div:first-child>div:last-child{height:12px;margin-top:12px;background:rgba(255,255,255,.16);border-radius:999px;overflow:hidden}
+        @media(max-width:640px){
+            body>header>div>div:first-child{min-height:50px}
+            body #view-results>div:first-child>div.relative{gap:8px}
+            body #view-results>div:first-child>div.relative>div:last-child{gap:16px}
         }
 
         /* CDN 失敗備援：結構間距與深底白字（Tailwind 正常時數值相近、不衝突） */
@@ -540,6 +608,7 @@
                 <div class="wall-head">
                     <h3>📺 開票總覽牆</h3>
                     <span class="wall-turnout" id="wall-turnout"></span>
+                    <button type="button" class="wall-fs-btn" onclick="toggleWallFullscreen()">⛶ 投影全螢幕</button>
                 </div>
                 <div id="overview-wall"></div>
             </div>
@@ -1781,6 +1850,27 @@
 
         // 開票總覽牆：所有幹部同時顯示領先者／票數／差距；投票階段只顯示投票率、不洩票
         let prevWallState = {};
+        // 總覽牆高度貼合視窗：首屏一頁看完不滑動（細節卡在牆下方捲動看）
+        function fitOverviewWall() {
+            const box = document.getElementById('results-overview');
+            const wall = document.getElementById('overview-wall');
+            if (!box || !wall || document.getElementById('view-results').classList.contains('hidden')) return;
+            if (document.fullscreenElement === box) { box.style.height = '100%'; return; }
+            const top = wall.getBoundingClientRect().top + window.scrollY;
+            const avail = window.innerHeight - top - 12;
+            const h = Math.max(220, avail);
+            wall.style.height = h + 'px';
+            const rows = window.innerWidth >= 1100 ? 2 : window.innerWidth >= 768 ? 4 : 5;
+            wall.classList.toggle('wall-compact', h / rows < 102);
+        }
+        window.toggleWallFullscreen = function() {
+            const box = document.getElementById('results-overview');
+            if (!box) return;
+            if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+            if (box.requestFullscreen) box.requestFullscreen().catch(() => fitOverviewWall());
+        };
+        window.addEventListener('resize', fitOverviewWall);
+        document.addEventListener('fullscreenchange', () => setTimeout(fitOverviewWall, 60));
         window.scrollToResultCard = function(posId) {
             const el = document.getElementById('result-card-' + posId);
             if (!el) return;
@@ -1827,11 +1917,11 @@
                 const gap = second ? leader.votes - second.votes : null;
                 const rawTop = ranked[0];
                 const gapHtml = (winner && rawTop && rawTop.key !== leader.key)
-                    ? `<span class="wall-gap">依得票率分配遞補當選</span>`
+                    ? `<span class="wall-gap">遞補當選</span>`
                     : second
                     ? (gap === 0
-                        ? `<span class="wall-gap tie">⚡ 與第二名平手！</span>`
-                        : `<span class="wall-gap">領先第二名 ${gap} 票</span>`)
+                        ? `<span class="wall-gap tie">⚡ 平手！</span>`
+                        : `<span class="wall-gap">領先 ${gap} 票</span>`)
                     : `<span class="wall-gap">目前無對手</span>`;
                 const stateKey = `${leader.key || leader.seat}:${leader.votes}`;
                 nextState[pos.id] = stateKey;
@@ -1849,6 +1939,7 @@
                 if (bar) nextState[pos.id + ':pct'] = Number(bar.dataset.pct) || 0;
             });
             prevWallState = nextState;
+            fitOverviewWall();
             requestAnimationFrame(() => {
                 wall.querySelectorAll('.wall-bar').forEach(bar => { bar.style.width = bar.dataset.pct + '%'; });
             });
