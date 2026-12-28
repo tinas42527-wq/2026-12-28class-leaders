@@ -713,6 +713,8 @@
                         </button>
                     </div>
 
+                    <div id="admin-roster-count-warning" class="hidden text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5"></div>
+
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/80 space-y-2">
                         <div class="flex items-center justify-between text-xs font-bold">
                             <span class="text-slate-500">即時投票進度</span>
@@ -924,11 +926,18 @@
         function rosterList() {
             return asArray(appState.config.roster).filter(r => r && Number(r.seat) >= 1);
         }
-        // 有名單時以名單座號為準（缺號不算），沒名單才用 1..總人數
+        function totalStudentCount() {
+            return Math.max(1, Math.floor(Number(appState.config.totalStudents) || 35));
+        }
+        function rosterNameBySeat() {
+            const map = {};
+            for (const r of rosterList()) map[Number(r.seat)] = String(r.name || '').trim();
+            return map;
+        }
+        // 檢核表／未投票／投票率一律以全班人數為準：座號 1..全班人數。
+        // 名單只提供姓名顯示與核對，不可縮小分母（名單 10 人、全班 36 人時仍列 36 格）。
         function eligibleSeats() {
-            const roster = rosterList();
-            if (roster.length) return roster.map(r => Number(r.seat)).sort((a, b) => a - b);
-            const total = Math.max(1, Number(appState.config.totalStudents) || 35);
+            const total = totalStudentCount();
             return Array.from({ length: total }, (_, i) => i + 1);
         }
         function candidateSeat(posId, key) {
@@ -1829,6 +1838,17 @@
 
             if (!countEl || !badgesContainer || !gridEl) return;
 
+            const rosterNames = rosterNameBySeat();
+            const rosterCount = rosterList().length;
+            const warnEl = document.getElementById('admin-roster-count-warning');
+            if (warnEl) {
+                const mismatch = rosterCount !== totalStudents;
+                warnEl.classList.toggle('hidden', !mismatch);
+                warnEl.textContent = mismatch
+                    ? `⚠ 名單 ${rosterCount} 人／全班 ${totalStudents} 人，人數不一致：檢核表與投票率已依全班 ${totalStudents} 人計算，請補齊名單或修改全班人數。`
+                    : '';
+            }
+
             countEl.textContent = votedCount;
             totalEl.textContent = totalStudents;
             rateEl.textContent = `${rate}%`;
@@ -1842,19 +1862,20 @@
                 badgeEl.textContent = `${unvotedSeats.length} 人未投`;
                 badgeEl.className = 'text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full';
                 badgesContainer.innerHTML = unvotedSeats.map(s => `
-                    <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-black bg-amber-100 text-amber-800 border border-amber-200">${s}號</span>
+                    <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-black bg-amber-100 text-amber-800 border border-amber-200">${s}號${rosterNames[s] ? ' ' + escapeHtml(rosterNames[s]) : ''}</span>
                 `).join('');
             }
 
             let gridHtml = '';
             for (const s of seats) {
                 const isVoted = votedSet.has(s);
+                const name = rosterNames[s] || '';
                 gridHtml += `
-                    <div title="${s}號：${isVoted ? '已投票' : '未投票'}" class="h-8 rounded-lg flex items-center justify-center text-xs font-black transition-all ${
+                    <div title="${s}號${name ? ' ' + escapeHtml(name) : ''}：${isVoted ? '已投票' : '未投票'}" class="min-h-10 px-0.5 py-1 rounded-lg flex flex-col items-center justify-center leading-tight transition-all ${
                         isVoted
                             ? 'bg-emerald-500 text-white shadow-sm'
                             : 'bg-amber-50 text-amber-700 border border-amber-200'
-                    }">${s}</div>
+                    }"><span class="text-xs font-black">${s}</span>${name ? `<span class="max-w-full truncate text-[10px] font-bold">${escapeHtml(name)}</span>` : ''}</div>
                 `;
             }
             gridEl.innerHTML = gridHtml;
@@ -2049,18 +2070,15 @@
                 showToast('請輸入你的姓名', 'warning');
                 return;
             }
-            if (roster.length) {
-                const entry = roster.find(r => Number(r.seat) === seat);
-                if (!entry) {
-                    showToast(`${seat || ''} 號不在班級名單中，請確認座號`, 'error');
-                    return;
-                }
-                if (normalizeName(entry.name) !== normalizeName(name)) {
-                    showToast('座號與姓名不相符，請確認你輸入的是自己的座號和姓名', 'error');
-                    return;
-                }
-            } else if (!seat || seat < 1 || seat > appState.config.totalStudents) {
-                showToast(`請輸入 1 到 ${appState.config.totalStudents} 之間的有效座號`, 'warning');
+            const total = totalStudentCount();
+            if (!Number.isInteger(seat) || seat < 1 || seat > total) {
+                showToast(`請輸入 1 到 ${total} 之間的有效座號`, 'warning');
+                return;
+            }
+            // 有名單的座號核對姓名；名單尚缺的座號不擋投票，以輸入姓名進入（教師端會提醒補名單）
+            const entry = roster.find(r => Number(r.seat) === seat);
+            if (entry && normalizeName(entry.name) !== normalizeName(name)) {
+                showToast('座號與姓名不相符，請確認你輸入的是自己的座號和姓名', 'error');
                 return;
             }
             const votedMap = tieRunoffActive() ? (appState.config.tieRunoff.votedSeats || {}) : appState.votedSeats;
@@ -2075,6 +2093,9 @@
             document.getElementById('voting-auth-card').classList.add('hidden');
             document.getElementById('voting-ballot-container').classList.remove('hidden');
             renderBallotForm();
+            if (roster.length && !entry) {
+                showToast(`${seat} 號尚不在班級名單中，已以你輸入的姓名進入投票，請提醒老師補名單`, 'warning');
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         };
 
@@ -2273,7 +2294,8 @@
 
         window.saveClassSettings = async function() {
             const className = document.getElementById('admin-class-name').value.trim();
-            const totalStudents = Math.max(1, Number(document.getElementById('admin-total-students').value) || 35);
+            const totalStudents = Math.min(60, Math.max(1, Math.floor(Number(document.getElementById('admin-total-students').value) || 35)));
+            document.getElementById('admin-total-students').value = totalStudents;
             if (!className) return;
 
             appState.config.className = className;
@@ -2343,7 +2365,10 @@
             if (await hasBallots()) return showToast('已經有投票紀錄，請先「僅清空選票」再修改名單', 'warning');
             roster.sort((a, b) => a.seat - b.seat);
             delete box.dataset.dirty;
-            await saveCandidateConfig({ roster, totalStudents: roster[roster.length - 1].seat }, `已儲存 ${roster.length} 位同學`);
+            // 全班人數是檢核表分母，存名單不可把它縮小；只有名單座號超過全班人數時才放大
+            const totalStudents = Math.max(totalStudentCount(), roster[roster.length - 1].seat);
+            const mismatchNote = roster.length !== totalStudents ? `（名單 ${roster.length} 人／全班 ${totalStudents} 人，請補名單或改人數）` : '';
+            await saveCandidateConfig({ roster, totalStudents }, `已儲存 ${roster.length} 位同學${mismatchNote}`);
         };
 
         window.setCandidateMode = async function(mode) {
