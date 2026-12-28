@@ -218,7 +218,7 @@
         /* 欄列由 JS 依幹部數量自動平均分配（同寬同高、一頁看完）；字級依格子大小縮放 */
         body #overview-wall{display:grid;gap:10px;flex:none;min-height:0;
             --wall-pad:12px;--wall-pos-size:15px;--wall-leader-size:22px;--wall-votes-size:36px;
-            --wall-rate-size:15px;--wall-gap-size:12.5px;--wall-track-h:10px}
+            --wall-rate-size:15px;--wall-gap-size:12.5px;--wall-track-h:10px;--wall-second-size:15px}
         body #overview-wall.wall-compact .wall-cell{border-radius:14px}
         body #results-overview:fullscreen #overview-wall{flex:1;height:auto!important}
         body #results-overview:fullscreen{padding:20px 24px;margin:0;
@@ -238,22 +238,37 @@
         body .wall-cell.w2{background:linear-gradient(135deg,#14532d,#15803d 60%,#65a30d)}
         body .wall-cell.w3{background:linear-gradient(135deg,#4c1d95,#6d28d9 60%,#4338ca)}
         body .wall-cell.w4{background:linear-gradient(135deg,#1e3a8a,#0369a1 60%,#0d9488)}
-        body .wall-pos{font-size:var(--wall-pos-size);font-weight:900;letter-spacing:.02em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        body .wall-leader{font-size:var(--wall-leader-size);font-weight:900;line-height:1.2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        body .wall-leader .wall-tag{font-size:11px;font-weight:900;background:#fbbf24;color:#451a03;border-radius:999px;padding:2px 8px;vertical-align:middle;margin-left:6px}
-        body .wall-nums{display:flex;align-items:baseline;gap:8px;margin-top:1px;flex-wrap:wrap}
+        body .wall-posrow{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+        body .wall-pos{font-size:var(--wall-pos-size);font-weight:900;letter-spacing:.02em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+        body .wall-tag{font-size:11px;font-weight:900;background:#fbbf24;color:#451a03;border-radius:999px;padding:2px 8px;white-space:nowrap;flex-shrink:0}
+        body .wall-tag.tie{background:#fecaca;color:#7f1d1d}
+        body .wall-tag.lead{background:rgba(255,255,255,.22);color:#fff}
+        body .wall-rank1{margin-top:2px;min-width:0}
+        body .wall-numsrow{display:flex;align-items:baseline;gap:6px;min-width:0}
+        body .wall-leader{font-size:var(--wall-leader-size);font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+        body .wall-nums{display:flex;align-items:baseline;gap:3px;flex-shrink:0;white-space:nowrap}
+        body .wall-numsrow .wall-gap{margin-left:auto}
         body .wall-votes{font-size:var(--wall-votes-size);font-weight:900;line-height:1.05;color:#fde68a}
         body .wall-rate{font-size:var(--wall-rate-size);font-weight:900;color:#99f6e4}
-        body .wall-gap{font-size:var(--wall-gap-size);font-weight:800;color:#dbeafe}
-        body .wall-gap.tie{color:#fca5a5}
+        body .wall-rank2{display:flex;align-items:baseline;gap:6px;margin-top:1px;min-width:0;
+            font-size:var(--wall-second-size);font-weight:800;color:#e0e7ff;line-height:1.25}
+        body .wall-second{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+        body .wall-second-votes{font-weight:900;color:#fde68a;white-space:nowrap;flex-shrink:0}
+        body .wall-second .wall-tag{font-size:10px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+        body .wall-gap{font-size:var(--wall-gap-size);font-weight:800;color:#dbeafe;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0}
+        body .wall-gap.tie{color:#fca5a5;font-weight:900}
         body .wall-track{height:var(--wall-track-h);background:rgba(255,255,255,.22);border-radius:999px;overflow:hidden;margin-top:auto;padding-top:0;flex-shrink:0}
-        body .wall-cell .wall-nums{margin-bottom:8px}
-        body .wall-pos,body .wall-leader,body .wall-nums,body .wall-locked{flex-shrink:0}
+        body .wall-cell .wall-rank2{margin-bottom:7px}
+        body .wall-posrow,body .wall-rank1,body .wall-numsrow,body .wall-rank2,body .wall-locked{flex-shrink:0}
         body .wall-bar{height:100%;border-radius:999px;background:linear-gradient(90deg,#fbbf24,#2dd4bf);transition:width .8s cubic-bezier(.34,1.56,.64,1)}
-        body #overview-wall.wall-tiny .wall-cell{padding:5px 8px}
+        body #overview-wall.wall-tiny .wall-cell{padding:4px 7px}
+        body #overview-wall.wall-tiny .wall-votes{font-size:calc(var(--wall-votes-size)*.82)}
+        body #overview-wall.wall-tiny .wall-numsrow{margin-top:-2px}
         body #overview-wall.wall-tiny .wall-pos{line-height:1.1}
-        body #overview-wall.wall-tiny .wall-leader{margin-top:0;line-height:1.1}
-        body #overview-wall.wall-tiny .wall-cell .wall-nums{margin-bottom:2px;gap:4px}
+        body #overview-wall.wall-tiny .wall-rank1{margin-top:0}
+        body #overview-wall.wall-tiny .wall-leader{line-height:1.1}
+        body #overview-wall.wall-tiny .wall-cell .wall-rank2{margin-bottom:2px;gap:4px;line-height:1.15}
+        body #overview-wall.wall-tiny .wall-rate-pct{display:none}
         body #overview-wall.wall-tiny .wall-track{height:4px}
         body .wall-locked{font-size:calc(var(--wall-leader-size)*.78);font-weight:800;color:#dbeafe;margin-top:8px;line-height:1.5}
         @keyframes wallFlash{0%{box-shadow:0 0 0 0 rgba(251,191,36,.95),0 16px 30px -16px rgba(30,27,75,.55)}100%{box-shadow:0 0 0 14px rgba(251,191,36,0),0 16px 30px -16px rgba(30,27,75,.55)}}
@@ -270,8 +285,8 @@
             body #results-voted-count,body #results-turnout-rate{font-size:24px}
             body .wall-cell{border-radius:15px}
             body .wall-leader{white-space:nowrap}
-            body .wall-leader .wall-tag{font-size:10px;padding:1px 6px;margin-left:4px}
-            body .wall-cell .wall-nums{margin-bottom:5px;gap:5px}
+            body .wall-tag{font-size:10px;padding:1px 6px}
+            body .wall-cell .wall-rank2{margin-bottom:4px;gap:4px}
             body .wall-locked{font-size:14px;margin-top:4px}
         }
         @media(prefers-reduced-motion:reduce){
@@ -1874,7 +1889,7 @@
                 const cellH = (H - gap * (rows - 1)) / rows;
                 if (cellW < 70 || cellH < 44) continue;
                 // 以可放字大小為準（寬高都要夠），空位越多扣分越多
-                const score = Math.min(cellH / 110, cellW / 210) - (cols * rows - n) * 0.015;
+                const score = Math.min(cellH / 165, cellW / 240) - (cols * rows - n) * 0.015;
                 if (!best || score > best.score) best = { cols, rows, cellW, cellH, score };
             }
             if (!best) { // 極端小牆面：退回最少欄數硬塞，仍一頁看完
@@ -1890,14 +1905,15 @@
             wall.classList.toggle('wall-compact', cellH < 102);
             wall.classList.toggle('wall-tiny', cellH < 88);
             // 字級依格子大小自動縮放（全螢幕投影再放大）
-            const scale = Math.max(0.5, Math.min(fullscreen ? 1.55 : 1.18, Math.min(cellH / 145, cellW / 205)));
+            const scale = Math.max(0.5, Math.min(fullscreen ? 1.55 : 1.18, Math.min(cellH / 165, cellW / 240)));
             const set = (k, v) => wall.style.setProperty(k, v.toFixed(1) + 'px');
             set('--wall-pad', Math.max(5, Math.min(18, cellH * 0.09)));
             set('--wall-pos-size', Math.max(10.5, 15 * scale));
-            set('--wall-leader-size', Math.max(12, 23 * scale));
+            set('--wall-leader-size', Math.max(11, 23 * scale));
             set('--wall-votes-size', Math.max(17, 38 * scale));
             set('--wall-rate-size', Math.max(10.5, 15 * scale));
             set('--wall-gap-size', Math.max(10, 13 * scale));
+            set('--wall-second-size', Math.max(10.5, 16 * scale));
             set('--wall-track-h', Math.max(6, Math.min(14, 10 * scale)));
             // 最後一列不滿：整列置中，格子大小不變
             const lastCount = n - cols * (rows - 1);
@@ -1943,37 +1959,54 @@
                     .sort((a, b) => b.votes - a.votes || (Number(a.seat) || 0) - (Number(b.seat) || 0));
                 const totalPosVotes = ranked.reduce((sum, n) => sum + n.votes, 0);
                 const winner = allocation[pos.id] || null;
-                const leader = winner
-                    ? (ranked.find(n => n.key === winner.key) || { seat: winner.seat, name: winner.name, votes: winner.votes })
-                    : (ranked[0] && ranked[0].votes > 0 ? ranked[0] : null);
-                if (!leader) {
+                const first = ranked[0] && ranked[0].votes > 0 ? ranked[0] : null;
+                if (!first) {
                     nextState[pos.id] = 'none:0';
-                    return `<button type="button" class="wall-cell w${idx % 5}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} 尚無得票">
-                        ${head}
-                        <div class="wall-leader">尚無得票</div>
-                        <div class="wall-nums"><span class="wall-votes">0</span><span class="wall-rate">票</span></div>
+                    const candText = ranked.length ? `候選人 ${ranked.length} 人` : '尚無候選人';
+                    return `<button type="button" class="wall-cell w${idx % 5}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} 等待投票，${candText}">
+                        <div class="wall-posrow">${head}</div>
+                        <div class="wall-rank1"><span class="wall-leader">等待投票</span></div>
+                        <div class="wall-numsrow"><span class="wall-nums"><span class="wall-votes">0</span><span class="wall-rate">票</span></span><span class="wall-gap">尚無得票</span></div>
+                        <div class="wall-rank2"><span class="wall-second">${candText}</span></div>
                         <div class="wall-track"><div class="wall-bar" data-pct="0" style="width:0%"></div></div>
                     </button>`;
                 }
-                const pct = totalPosVotes > 0 ? Math.round((leader.votes / totalPosVotes) * 100) : 0;
-                const second = ranked.find(n => n.key !== leader.key && n.votes > 0) || null;
-                const gap = second ? leader.votes - second.votes : null;
-                const rawTop = ranked[0];
-                const gapHtml = (winner && rawTop && rawTop.key !== leader.key)
-                    ? `<span class="wall-gap">遞補當選</span>`
-                    : second
-                    ? (gap === 0
-                        ? `<span class="wall-gap tie">⚡ 平手！</span>`
-                        : `<span class="wall-gap">領先 ${gap} 票</span>`)
-                    : `<span class="wall-gap">目前無對手</span>`;
-                const stateKey = `${leader.key || leader.seat}:${leader.votes}`;
+                // 第1／第2高票照原始票數排；當選標示依分配結果（遞補當選也標得出來）
+                const second = ranked[1] && ranked[1].votes > 0 ? ranked[1] : null;
+                const pct = totalPosVotes > 0 ? Math.round((first.votes / totalPosVotes) * 100) : 0;
+                const gap = second ? first.votes - second.votes : null;
+                const tied = !!second && gap === 0;
+                const runoffDone = appState.config.tieRunoff?.status === 'done' && winner?.tieRunoff;
+                const winnerInTop = winner && (winner.key === first.key || (second && winner.key === second.key));
+                let tagHtml;
+                if (tied && !runoffDone) tagHtml = `<span class="wall-tag tie">⚡ 並列</span>`;
+                else if (winner && winner.key === first.key) tagHtml = `<span class="wall-tag">👑 當選</span>`;
+                else if (winner && second && winner.key === second.key) tagHtml = `<span class="wall-tag">②當選</span>`;
+                else if (winner && !winnerInTop) tagHtml = `<span class="wall-tag">👑遞補</span>`;
+                else tagHtml = `<span class="wall-tag lead">第1高票</span>`;
+                let secondHtml, gapHtml;
+                if (second) {
+                    secondHtml = `<span class="wall-second">② ${second.seat}號 ${escapeHtml(second.name)}</span><span class="wall-second-votes">${second.votes}票</span>`;
+                    if (tied && !runoffDone) gapHtml = `<span class="wall-gap tie">⚡ 平手！</span>`;
+                    else if (winner && !winnerInTop) gapHtml = `<span class="wall-gap">👑 ${winner.seat}號 ${escapeHtml(winner.name)} 遞補</span>`;
+                    else if (winner && winner.key === second.key) gapHtml = `<span class="wall-gap">依分配當選</span>`;
+                    else gapHtml = `<span class="wall-gap">差 ${gap} 票</span>`;
+                } else {
+                    secondHtml = `<span class="wall-second">② 尚無第二名</span>`;
+                    gapHtml = (winner && !winnerInTop)
+                        ? `<span class="wall-gap">👑 ${winner.seat}號 ${escapeHtml(winner.name)} 遞補</span>`
+                        : `<span class="wall-gap">無對手</span>`;
+                }
+                const stateKey = `${first.key}:${first.votes}|${second ? second.key + ':' + second.votes : 'none'}|${winner ? winner.key : ''}`;
                 nextState[pos.id] = stateKey;
                 const changed = prevWallState[pos.id] && prevWallState[pos.id] !== stateKey;
                 const prevPct = prevWallState[pos.id + ':pct'];
-                return `<button type="button" class="wall-cell w${idx % 5}${changed ? ' wall-flash' : ''}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} ${leader.seat}號 ${escapeHtml(leader.name)} ${leader.votes}票">
-                    ${head}
-                    <div class="wall-leader">${leader.seat}號 ${escapeHtml(leader.name)}<span class="wall-tag">${winner ? '👑 當選' : '領先'}</span></div>
-                    <div class="wall-nums"><span class="wall-votes">${leader.votes}</span><span class="wall-rate">票・${pct}%</span>${gapHtml}</div>
+                const ariaSecond = second ? `，第2高票 ${second.seat}號 ${second.name} ${second.votes}票` : '，尚無第二名得票';
+                return `<button type="button" class="wall-cell w${idx % 5}${changed ? ' wall-flash' : ''}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} 第1高票 ${first.seat}號 ${escapeHtml(first.name)} ${first.votes}票${escapeHtml(ariaSecond)}">
+                    <div class="wall-posrow">${head}${tagHtml}</div>
+                    <div class="wall-rank1"><span class="wall-leader">① ${first.seat}號 ${escapeHtml(first.name)}</span></div>
+                    <div class="wall-numsrow"><span class="wall-nums"><span class="wall-votes">${first.votes}</span><span class="wall-rate">票<span class="wall-rate-pct">・${pct}%</span></span></span>${gapHtml}</div>
+                    <div class="wall-rank2">${secondHtml}</div>
                     <div class="wall-track"><div class="wall-bar" data-pct="${pct}" style="width:${prevPct != null ? prevPct : 0}%"></div></div>
                 </button>`;
             }).join('');
