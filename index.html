@@ -215,7 +215,7 @@
                         </div>
                         <div>
                             <div class="font-bold text-sm sm:text-base">選票已核發（匿名保護中）</div>
-                            <div class="text-xs text-indigo-200">請針對每個職位圈選 1 位候選人，確認無誤後送出</div>
+                            <div class="text-xs text-indigo-200" id="ballot-hint">請針對每個職位圈選 1 位候選人，確認無誤後送出</div>
                         </div>
                     </div>
                     <button onclick="cancelVoting()" class="text-xs font-bold text-indigo-200 hover:text-white underline self-start sm:self-center">
@@ -303,6 +303,7 @@
                 </div>
             </div>
 
+            <p id="results-allocation-note" class="hidden mb-6 px-5 py-4 rounded-2xl bg-indigo-50 border border-indigo-100 text-sm font-bold text-indigo-800"></p>
             <div id="results-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
         </section>
 
@@ -453,7 +454,7 @@
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                     <label for="admin-vote-mode" class="block text-sm font-bold text-slate-800">投票方式</label>
                     <select id="admin-vote-mode" onchange="setVotingMode(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold">
-                        <option value="all">一次投完所有職位</option>
+                        <option value="all">一次投完所有職位（依得票率分配，一人一幹部）</option>
                         <option value="step">逐職位投票（當選者不再列入後面的選票）</option>
                     </select>
                     <div id="admin-round-panel" class="hidden space-y-2">
@@ -1214,6 +1215,52 @@
                 .sort((a, b) => (b.count || 0) - (a.count || 0));
         }
 
+        // 開票分配：一人最多一個幹部。
+        // 一次投完模式依得票率（票數／該職位總票）由高到低貪婪分配：
+        // 同學在得票率最高的職位當選，其餘職位由次高票遞補（遞補者若已分配，繼續往下）。
+        // 平手依票數、再依職位順序、同職位再依座號，結果穩定可重現。
+        // 逐職位模式維持原本 winners（已當選者投票時就已排除）。
+        function allocateOfficers() {
+            const result = {};
+            if (isStepMode()) {
+                for (const pos of appState.positions) {
+                    const key = appState.config.winners?.[pos.id];
+                    const n = key ? appState.nominations[pos.id]?.[key] : null;
+                    if (n) {
+                        const votes = appState.votes[pos.id]?.[key] || 0;
+                        const total = getNomineesArray(pos.id).reduce((sum, x) => sum + (appState.votes[pos.id]?.[x.key] || 0), 0);
+                        result[pos.id] = { key, seat: Number(n.seat) || candidateSeat(pos.id, key), name: n.name, votes, total, rate: total ? votes / total : 0 };
+                    }
+                }
+                return result;
+            }
+            const entries = [];
+            appState.positions.forEach((pos, posIdx) => {
+                const nominees = getNomineesArray(pos.id);
+                const total = nominees.reduce((sum, n) => sum + (appState.votes[pos.id]?.[n.key] || 0), 0);
+                nominees.forEach(n => {
+                    const votes = appState.votes[pos.id]?.[n.key] || 0;
+                    if (votes > 0) {
+                        const seat = Number(n.seat) || candidateSeat(pos.id, n.key);
+                        entries.push({ posId: pos.id, posIdx, key: n.key, seat, name: n.name, votes, total, rate: total ? votes / total : 0 });
+                    }
+                });
+            });
+            entries.sort((a, b) =>
+                b.rate - a.rate ||
+                b.votes - a.votes ||
+                a.posIdx - b.posIdx ||
+                (a.seat ?? Number.MAX_SAFE_INTEGER) - (b.seat ?? Number.MAX_SAFE_INTEGER));
+            const assignedSeats = new Set();
+            for (const e of entries) {
+                const personId = e.seat != null ? `seat:${e.seat}` : `key:${e.posId}:${e.key}`;
+                if (result[e.posId] || assignedSeats.has(personId)) continue;
+                result[e.posId] = e;
+                assignedSeats.add(personId);
+            }
+            return result;
+        }
+
         function renderNominationGrid() {
             const grid = document.getElementById('positions-grid');
             let totalNoms = 0;
@@ -1283,6 +1330,9 @@
             const list = document.getElementById('ballot-positions-list');
             const ballotPositions = isStepMode() ? appState.positions.filter(p => p.id === appState.config.currentPos) : appState.positions;
             document.getElementById('ballot-total-count').textContent = ballotPositions.length;
+            document.getElementById('ballot-hint').textContent = isStepMode()
+                ? '請圈選 1 位候選人；已當選其他職位的同學不會列入'
+                : '每個職位圈選 1 位；同一位同學可以選多個職位，開票後依得票率分配，一人一個幹部';
 
             list.innerHTML = ballotPositions.map(pos => {
                 const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
@@ -1328,25 +1378,8 @@
             safeIcons();
         }
 
-        window.updateBallotCount = function(changedEl) {
-            // 一次投完模式：同一位同學不可同時被選為多個幹部，選到重複就擋下
-            if (changedEl && changedEl.value && !isStepMode()) {
-                const changedPosId = changedEl.name.replace(/^vote_/, '');
-                const changedSeat = candidateSeat(changedPosId, changedEl.value);
-                if (changedSeat != null) {
-                    for (const pos of appState.positions) {
-                        if (pos.id === changedPosId) continue;
-                        const other = document.querySelector(`input[name="vote_${pos.id}"]:checked, select[name="vote_${pos.id}"]`);
-                        if (other?.value && candidateSeat(pos.id, other.value) === changedSeat) {
-                            const posName = appState.positions.find(x => x.id === changedPosId)?.name || '';
-                            showToast(`${changedSeat} 號已選為【${pos.name}】，同一位同學不能同時當多個幹部，請【${posName}】改選別人`, 'warning');
-                            if (changedEl.tagName === 'SELECT') changedEl.value = '';
-                            else changedEl.checked = false;
-                            break;
-                        }
-                    }
-                }
-            }
+        window.updateBallotCount = function() {
+            // 一次投完模式同一位同學可選多個職位，開票後依得票率分配，不在選票上擋下
             const count = appState.positions.filter(pos => document.querySelector(`input[name="vote_${pos.id}"]:checked, select[name="vote_${pos.id}"]`)?.value).length;
             document.getElementById('ballot-selected-count').textContent = count;
         };
@@ -1363,8 +1396,10 @@
             document.getElementById('results-turnout-bar').style.width = `${rate}%`;
 
             const grid = document.getElementById('results-grid');
+            const note = document.getElementById('results-allocation-note');
             // 投票進行中不顯示票數，避免影響後投的人；開票階段才顯示
             if (appState.config.phase !== 'results') {
+                note.classList.add('hidden');
                 grid.innerHTML = appState.positions.map(pos => {
                     const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
                     const winnerKey = isStepMode() ? appState.config.winners?.[pos.id] : null;
@@ -1387,29 +1422,38 @@
                 safeIcons();
                 return;
             }
+            const allocation = allocateOfficers();
+            note.textContent = isStepMode()
+                ? '逐職位模式：已當選者不再列入後面的職位，每人最多一個幹部。'
+                : '依得票率分配：同一位同學若在多個職位領先，只擔任得票率最高的職位，其餘職位由次高票遞補（平手依票數、再依職位順序）。';
+            note.classList.remove('hidden');
             grid.innerHTML = appState.positions.map(pos => {
                 const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
                 const posVotes = appState.votes[pos.id] || {};
-                const nominees = getNomineesArray(pos.id).map(n => ({
+                const allNominees = getNomineesArray(pos.id).map(n => ({
                     ...n,
                     votes: posVotes[n.key] || 0
-                })).filter(n => !isRosterMode() || n.votes > 0).sort((a, b) => b.votes - a.votes);
-
-                const totalPosVotes = nominees.reduce((sum, n) => sum + n.votes, 0);
-                const maxVotes = nominees.length > 0 ? nominees[0].votes : 0;
+                }));
+                const totalPosVotes = allNominees.reduce((sum, n) => sum + n.votes, 0);
+                const nominees = allNominees.filter(n => !isRosterMode() || n.votes > 0)
+                    .sort((a, b) => b.votes - a.votes || (Number(a.seat) || 0) - (Number(b.seat) || 0));
+                const winner = allocation[pos.id] || null;
 
                 const barsHtml = nominees.length > 0
                     ? nominees.map((n, idx) => {
                         const pct = totalPosVotes > 0 ? Math.round((n.votes / totalPosVotes) * 100) : 0;
-                        const isLeader = maxVotes > 0 && n.votes === maxVotes;
+                        const isWinner = winner && winner.key === n.key;
+                        const wonElsewhere = !isWinner && n.votes > 0 && Object.entries(allocation).some(([pid, w]) => pid !== pos.id && w.seat != null && w.seat === Number(n.seat));
                         return `
                         <div class="space-y-1">
                             <div class="flex items-center justify-between text-sm">
-                                <span class="font-bold text-slate-800 flex items-center gap-1.5">
-                                    ${isLeader ? `<i data-lucide="crown" class="w-4 h-4 text-amber-500 fill-amber-400"></i>` : ''}
+                                <span class="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                    ${isWinner ? `<i data-lucide="crown" class="w-4 h-4 text-amber-500 fill-amber-400"></i>` : ''}
                                     <span>${n.seat}號 ${escapeHtml(n.name)}</span>
+                                    ${isWinner ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-black">當選</span>' : ''}
+                                    ${wonElsewhere ? '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-bold">已當選其他職位</span>' : ''}
                                 </span>
-                                <span class="font-black ${isLeader ? 'text-indigo-600' : 'text-slate-600'}">
+                                <span class="font-black ${isWinner ? 'text-indigo-600' : 'text-slate-600'}">
                                     ${n.votes} 票 <span class="text-xs font-medium text-slate-400">(${pct}%)</span>
                                 </span>
                             </div>
@@ -1429,7 +1473,7 @@
                             </div>
                             <div>
                                 <h3 class="text-lg font-black text-slate-900">${escapeHtml(pos.name)}</h3>
-                                <p class="text-xs text-slate-400">共 ${totalPosVotes} 票${isStepMode() && appState.config.winners?.[pos.id] ? `・<b class="text-emerald-600">當選：${escapeHtml(appState.nominations[pos.id]?.[appState.config.winners[pos.id]]?.name || '')}</b>` : ''}</p>
+                                <p class="text-xs text-slate-400">共 ${totalPosVotes} 票${winner ? `・<b class="text-emerald-600">當選：${winner.seat}號 ${escapeHtml(winner.name)}</b>${isStepMode() ? '' : '（依得票率分配）'}` : '・尚未選出'}</p>
                             </div>
                         </div>
                     </div>
@@ -1748,12 +1792,7 @@
                 showToast('目前沒有可投的職位', 'warning');
                 return;
             }
-            // 同一人不可同時當多個幹部（送出前再檢查一次）
-            const chosenSeats = Object.entries(selections).map(([posId, key]) => candidateSeat(posId, key)).filter(v => v != null);
-            if (new Set(chosenSeats).size !== chosenSeats.length) {
-                showToast('同一位同學被選了多個幹部，請改選後再送出', 'warning');
-                return;
-            }
+            // 一次投完模式同一人可被選多個職位，開票後依得票率分配，一人一個幹部
 
             const ts = Date.now();
             const receiptCode = `VOTE-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
@@ -2124,12 +2163,18 @@
         };
 
         window.exportResultsCSV = function() {
-            let csv = '\uFEFF' + ['職位', '座號', '姓名', '提名次數', '正式得票數'].map(csvCell).join(',') + '\n';
+            const allocation = allocateOfficers();
+            const winnerLabel = isStepMode() ? '是否當選' : '是否當選（依得票率分配）';
+            let csv = '\uFEFF' + ['職位', '座號', '姓名', '提名次數', '正式得票數', '得票率', winnerLabel].map(csvCell).join(',') + '\n';
             appState.positions.forEach(pos => {
                 const nominees = getNomineesArray(pos.id);
                 const posVotes = appState.votes[pos.id] || {};
+                const total = nominees.reduce((sum, n) => sum + (posVotes[n.key] || 0), 0);
                 nominees.forEach(n => {
-                    csv += [pos.name, n.seat, n.name, n.count || 1, posVotes[n.key] || 0].map(csvCell).join(',') + '\n';
+                    const votes = posVotes[n.key] || 0;
+                    const rate = total ? `${Math.round((votes / total) * 1000) / 10}%` : '0%';
+                    const isWinner = allocation[pos.id]?.key === n.key;
+                    csv += [pos.name, n.seat, n.name, n.count || 1, votes, rate, isWinner ? '當選' : ''].map(csvCell).join(',') + '\n';
                 });
             });
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -2143,21 +2188,12 @@
         };
 
         // ==================== 幹部名單 PDF ====================
-        function getOfficer(posId) {
-            const votes = appState.votes[posId] || {};
-            const noms = appState.nominations[posId] || {};
-            let keys;
-            if (isStepMode()) {
-                const k = appState.config.winners?.[posId];
-                keys = k ? [k] : [];
-            } else {
-                const top = Math.max(0, ...Object.values(votes));
-                keys = top ? Object.keys(votes).filter(k => votes[k] === top) : [];
-            }
-            const list = keys.filter(k => noms[k]).map(k => ({ ...noms[k], votes: votes[k] || 0 }));
-            if (!list.length) return { text: '尚未選出', done: false };
-            const names = list.map(n => `${n.seat}號 ${n.name}（${n.votes} 票）`).join('、');
-            return list.length > 1 ? { text: `平手待決選：${names}`, done: false } : { text: names, done: true, seat: list[0].seat };
+        function getOfficer(posId, allocation) {
+            const winner = (allocation || allocateOfficers())[posId];
+            if (!winner) return { text: '尚未選出', done: false };
+            const pct = winner.total ? Math.round((winner.votes / winner.total) * 1000) / 10 : 0;
+            const suffix = isStepMode() ? '' : '（依得票率分配）';
+            return { text: `${winner.seat}號 ${winner.name}（${winner.votes} 票・${pct}%）${suffix}`, done: true, seat: winner.seat };
         }
 
         window.exportOfficersPDF = async function() {
@@ -2200,12 +2236,14 @@
             newPage();
             write(appState.config.className, M, 46, 900, '#0f172a');
             write(`幹部當選名單　匯出日期：${new Date().toLocaleDateString('zh-TW')}`, M, 24, 400, '#475569');
+            if (!isStepMode()) write('分配規則：依得票率分配，一人一個幹部；重複領先者擔任得票率最高職位，其餘由次高票遞補。', M, 22, 400, '#475569');
             y += 24;
+            const allocation = allocateOfficers();
 
             let missing = 0;
             const seats = {};
             appState.positions.forEach(pos => {
-                const officer = getOfficer(pos.id);
+                const officer = getOfficer(pos.id, allocation);
                 if (!officer.done) missing++;
                 else (seats[officer.seat] = seats[officer.seat] || []).push(pos.name);
                 const sop = pos.sop || [];
