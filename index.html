@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>高中班級幹部提名與投票系統</title>
+    <title>高二一班・班級幹部選舉</title>
     <!-- 載入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 載入 Google Fonts: Noto Sans TC 與 Inter -->
@@ -52,6 +52,175 @@
             opacity: 1;
             transform: scale(1);
         }
+
+        /* ===== 高二一班・班級幹部選舉 美化層（溫柔清新漸層）=====
+           選擇器加 body 前綴提高權重，避免被 Tailwind CDN 產生的樣式覆蓋；
+           關鍵版面（hidden/格線/卡片/按鈕）內嵌，CDN 失敗時基本版面不散。 */
+        :root{
+            --ink:#1e2a5a; --ink-soft:#475569;
+            --card:linear-gradient(160deg,rgba(255,255,255,.97),rgba(248,250,255,.94));
+            --line:rgba(99,102,241,.16);
+            --shadow:0 10px 28px -12px rgba(49,56,130,.22);
+            --deep:linear-gradient(120deg,#4338ca,#2563eb 55%,#0d9488);
+        }
+        *{box-sizing:border-box}
+        html{scroll-behavior:smooth}
+        body{
+            margin:0; color:#26304d; overflow-x:hidden;
+            font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",Inter,system-ui,sans-serif;
+            background:
+                radial-gradient(720px 420px at 8% -6%,rgba(254,240,138,.55),transparent 62%),
+                radial-gradient(760px 460px at 96% 4%,rgba(186,230,253,.65),transparent 62%),
+                radial-gradient(820px 520px at 50% 108%,rgba(221,214,254,.55),transparent 64%),
+                linear-gradient(155deg,#fefce8 0%,#ecfdf5 30%,#e0f2fe 62%,#ede9fe 84%,#ffedd5 100%);
+            background-attachment:fixed;
+        }
+        body .hidden{display:none!important}
+        body button{font-family:inherit;cursor:pointer;border-radius:999px}
+        body button:disabled{cursor:not-allowed}
+        body input,body select,body textarea{font-family:inherit}
+        body img,body svg{max-width:100%}
+        /* CDN 失敗時的關鍵版面備援（與 Tailwind 同值，不影響正常顯示） */
+        body .flex{display:flex} body .inline-flex{display:inline-flex}
+        body .grid{display:grid} body .block{display:block}
+        body .items-center{align-items:center} body .justify-between{justify-content:space-between}
+        body .justify-center{justify-content:center} body .flex-col{flex-direction:column}
+        body .flex-wrap{flex-wrap:wrap} body .shrink-0{flex-shrink:0}
+        body .min-w-0{min-width:0} body .w-full{width:100%}
+        body .truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        body .max-w-7xl{max-width:80rem;margin-inline:auto}
+        body .mx-auto{margin-inline:auto} body .text-center{text-align:center}
+        body .relative{position:relative} body .overflow-x-auto{overflow-x:auto}
+        /* 頂欄：清新漸層毛玻璃 */
+        body>header{
+            position:sticky;top:0;z-index:40;
+            background:linear-gradient(115deg,rgba(254,249,195,.88),rgba(220,252,231,.86) 34%,rgba(219,234,254,.88) 68%,rgba(237,233,254,.9))!important;
+            backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+            border-bottom:1px solid var(--line)!important;
+            box-shadow:0 8px 24px -16px rgba(49,56,130,.35)!important;
+        }
+        body #header-class-name{color:var(--ink);font-size:clamp(18px,2.6vw,23px);letter-spacing:.01em}
+        /* 分頁列：一列橫捲、膠囊、選中深色填滿+✓ */
+        body header nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+        body header nav::-webkit-scrollbar{display:none}
+        body .tab-btn{
+            min-height:36px;border-radius:999px!important;font-size:14px;white-space:nowrap;
+            border:1px solid var(--line);background:rgba(255,255,255,.72);color:#3f4a6b;
+            transition:transform .15s ease,box-shadow .15s ease,background .15s ease;
+        }
+        body .tab-btn:hover{transform:translateY(-1px)}
+        body .tab-btn.bg-indigo-600{
+            background:var(--deep)!important;color:#fff!important;border-color:transparent;
+            box-shadow:0 10px 20px -10px rgba(67,56,202,.65)!important;
+        }
+        body .tab-btn.bg-indigo-600::after{content:"✓";font-weight:900;margin-left:2px}
+        body .phase-toggle{border-radius:999px!important;min-height:36px}
+        body .phase-toggle.bg-indigo-600{background:var(--deep)!important;color:#fff!important;border-color:transparent!important}
+        body .phase-toggle.bg-indigo-600::after{content:" ✓";font-weight:900}
+        /* 主內容與卡片：近白圓角柔影 */
+        body main{width:100%}
+        body #positions-grid,body #results-grid{display:grid;gap:20px}
+        body #positions-grid{grid-template-columns:1fr}
+        body #results-grid{grid-template-columns:1fr}
+        @media(min-width:768px){
+            body #positions-grid{grid-template-columns:repeat(2,1fr)}
+            body #results-grid{grid-template-columns:repeat(2,1fr)}
+        }
+        @media(min-width:1024px){body #positions-grid{grid-template-columns:repeat(3,1fr)}}
+        body #positions-grid>article,body #results-grid>div,body #ballot-positions-list>div,
+        body #voting-auth-card,body #voting-success-card,body #voting-closed-banner{
+            background:var(--card)!important;border:1px solid var(--line)!important;
+            border-radius:24px!important;box-shadow:var(--shadow)!important;
+        }
+        body #positions-grid>article{transition:transform .18s ease,box-shadow .18s ease}
+        body #positions-grid>article:hover{transform:translateY(-3px);box-shadow:0 18px 34px -16px rgba(49,56,130,.32)!important}
+        body #positions-grid h3,body #ballot-positions-list h3{color:var(--ink)}
+        /* 提名橫幅：清新深漸層、白字清楚 */
+        body #view-nomination>div:first-child{
+            background:linear-gradient(118deg,#4338ca 0%,#2563eb 42%,#0d9488 78%,#65a30d 115%)!important;
+            border-radius:28px!important;box-shadow:0 20px 38px -18px rgba(37,60,160,.55)!important;
+        }
+        /* 開票橫幅：深靛藍漸層＋投影大字（後排可見） */
+        body #view-results>div:first-child{
+            background:linear-gradient(122deg,#1e1b4b 0%,#312e81 46%,#155e75 82%,#14532d 125%)!important;
+            border-radius:28px!important;box-shadow:0 22px 42px -18px rgba(30,27,75,.6)!important;
+        }
+        body #results-class-title{font-size:clamp(28px,4.4vw,46px);line-height:1.18;color:#fff}
+        body #results-voted-count,body #results-turnout-rate{font-size:clamp(34px,4.6vw,52px)}
+        body #results-grid h3{font-size:22px;color:var(--ink)}
+        body #results-grid .text-sm{font-size:17px;line-height:1.45}
+        body #results-grid .h-3{height:15px}
+        body #results-grid .bar-transition{border-radius:999px}
+        body #results-allocation-note{
+            background:linear-gradient(120deg,rgba(254,249,195,.9),rgba(219,234,254,.9),rgba(237,233,254,.9))!important;
+            border:1px solid var(--line)!important;color:var(--ink)!important;border-radius:18px!important;font-size:15px;
+        }
+        /* 選票候選人：選中深色填滿+✓、白字 */
+        body .candidate-radio:checked+div{
+            background:var(--deep)!important;border-color:transparent!important;color:#fff!important;
+            box-shadow:0 14px 26px -12px rgba(67,56,202,.7)!important;
+        }
+        body .candidate-radio:checked+div *{color:#fff!important}
+        body .candidate-radio:checked+div .check-icon{
+            opacity:1!important;transform:scale(1)!important;
+            background:#fff!important;color:#4338ca!important;font-weight:900;
+        }
+        body .candidate-radio:checked+div .check-icon *{color:#4338ca!important}
+        body .candidate-radio:focus-visible+div{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
+        /* 主要按鈕膠囊漸層 */
+        body .bg-indigo-600:not(.tab-btn):not(.phase-toggle){
+            background:var(--deep)!important;color:#fff!important;
+            box-shadow:0 12px 24px -12px rgba(67,56,202,.65);
+        }
+        body input:focus,body select:focus,body textarea:focus{
+            border-color:#6366f1!important;box-shadow:0 0 0 4px rgba(99,102,241,.16)!important;outline:none;
+        }
+        /* 彈窗面板近白圓角、手機可捲 */
+        body [id$="-modal"]>div{
+            background:var(--card)!important;border:1px solid var(--line);
+            border-radius:26px!important;box-shadow:0 28px 60px -24px rgba(30,27,75,.45)!important;
+            max-height:92dvh;overflow-y:auto;
+        }
+        body footer{color:#64748b;border-top:1px solid var(--line)}
+        @media(max-width:640px){
+            body .tab-btn{min-height:34px;font-size:13.5px;min-width:104px!important;padding-inline:12px}
+            body #header-class-name{font-size:17px}
+            body main{padding-inline:14px}
+            body #results-grid .text-sm{font-size:16px}
+            body #view-nomination>div:first-child,body #view-results>div:first-child{border-radius:22px!important}
+        }
+
+        /* CDN 失敗備援：結構間距與深底白字（Tailwind 正常時數值相近、不衝突） */
+        body main{padding:26px 18px 44px}
+        body>header>div{padding:10px 18px 12px}
+        body #view-nomination>div:first-child,body #view-results>div:first-child{padding:28px;color:#fff}
+        body #view-nomination>div:first-child h2,body #view-nomination>div:first-child p{color:#fff}
+        body #view-results>div:first-child p{color:#dbeafe}
+        body #results-voted-count{color:#fbbf24}
+        body #results-turnout-rate{color:#2dd4bf}
+        body #positions-grid>article,body #results-grid>div,body #ballot-positions-list>div{padding:20px}
+        body #voting-auth-card,body #voting-success-card,body #voting-closed-banner{padding:28px}
+        body button{padding:8px 16px;min-height:36px}
+        body #positions-grid article>div button{align-self:flex-start}
+        body .sr-only{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+        body #ballot-positions-list label>div{padding:14px;border:2px solid var(--line);border-radius:16px;background:#fff}
+        body input,body select,body textarea{padding:10px 14px;border:1.5px solid #cbd5e1;border-radius:14px;background:#fff;max-width:100%}
+        body [id$="-modal"]{position:fixed;inset:0;z-index:60;align-items:center;justify-content:center;padding:16px;background:rgba(30,27,75,.55)}
+        body [id$="-modal"]>div{width:100%;padding:24px}
+        @media(max-width:640px){
+            body main{padding:18px 14px 36px}
+            body #view-nomination>div:first-child,body #view-results>div:first-child{padding:20px}
+            body #positions-grid>article,body #results-grid>div,body #ballot-positions-list>div{padding:16px}
+        }
+
+        body .candidate-radio+div .check-icon{width:26px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+        body .candidate-radio:checked+div .check-icon::after{content:"✓";font-size:15px;font-weight:900;line-height:1}
+
+        body .candidate-radio:checked+div .check-icon:has(svg)::after{content:none}
+        @media(min-width:640px){
+            body .sm\:inline{display:inline!important}
+            body .sm\:hidden{display:none!important}
+        }
     </style>
 </head>
 <body class="text-slate-800 min-h-screen flex flex-col">
@@ -67,7 +236,7 @@
                     </div>
                     <div class="min-w-0">
                         <h1 id="header-class-name" class="text-lg sm:text-xl font-black text-slate-900 truncate tracking-tight">
-                            高二一班 班級幹部選舉
+                            高二一班・班級幹部選舉
                         </h1>
                         <div class="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span id="phase-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">
@@ -275,11 +444,11 @@
                 <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
                 <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                     <div>
-                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-bold mb-3">
-                            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/40 text-xs font-bold mb-3">
+                            <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
                             LIVE 即時同步開票中
                         </div>
-                        <h2 class="text-2xl sm:text-4xl font-black tracking-tight" id="results-class-title">高二一班 幹部選舉開票</h2>
+                        <h2 class="text-2xl sm:text-4xl font-black tracking-tight" id="results-class-title">高二一班・班級幹部選舉 開票實況</h2>
                         <p class="text-slate-400 text-sm sm:text-base mt-1">得票數與投票率隨每位同學送出選票自動即時更新</p>
                     </div>
 
@@ -657,13 +826,13 @@
                         <select id="edit-pos-color" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold">
                             <option value="indigo">靛藍色</option>
                             <option value="amber">琥珀黃</option>
-                            <option value="rose">玫瑰紅</option>
+                            <option value="rose">紫羅蘭</option>
                             <option value="teal">湖水綠</option>
                             <option value="emerald">翡翠綠</option>
                             <option value="blue">天空藍</option>
                             <option value="orange">活力橘</option>
                             <option value="purple">優雅紫</option>
-                            <option value="pink">蜜桃粉</option>
+                            <option value="pink">晴空藍</option>
                             <option value="cyan">青藍色</option>
                         </select>
                     </div>
@@ -863,13 +1032,13 @@
         const COLOR_MAP = {
             amber:   { bg: 'bg-amber-100',   text: 'text-amber-600',   badge: 'bg-amber-50 text-amber-700 border-amber-200', bar: 'from-amber-400 to-orange-500' },
             indigo:  { bg: 'bg-indigo-100',  text: 'text-indigo-600',  badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', bar: 'from-indigo-500 to-purple-500' },
-            rose:    { bg: 'bg-rose-100',    text: 'text-rose-600',    badge: 'bg-rose-50 text-rose-700 border-rose-200', bar: 'from-rose-400 to-pink-500' },
+            rose:    { bg: 'bg-violet-100',  text: 'text-violet-600',  badge: 'bg-violet-50 text-violet-700 border-violet-200', bar: 'from-violet-400 to-indigo-500' },
             blue:    { bg: 'bg-blue-100',    text: 'text-blue-600',    badge: 'bg-blue-50 text-blue-700 border-blue-200', bar: 'from-blue-400 to-indigo-500' },
             emerald: { bg: 'bg-emerald-100', text: 'text-emerald-600', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: 'from-emerald-400 to-teal-500' },
             teal:    { bg: 'bg-teal-100',    text: 'text-teal-600',    badge: 'bg-teal-50 text-teal-700 border-teal-200', bar: 'from-teal-400 to-cyan-500' },
             orange:  { bg: 'bg-orange-100',  text: 'text-orange-600',  badge: 'bg-orange-50 text-orange-700 border-orange-200', bar: 'from-orange-400 to-amber-500' },
             cyan:    { bg: 'bg-cyan-100',    text: 'text-cyan-600',    badge: 'bg-cyan-50 text-cyan-700 border-cyan-200', bar: 'from-cyan-400 to-blue-500' },
-            pink:    { bg: 'bg-pink-100',    text: 'text-pink-600',    badge: 'bg-pink-50 text-pink-700 border-pink-200', bar: 'from-pink-400 to-rose-500' },
+            pink:    { bg: 'bg-sky-100',     text: 'text-sky-600',     badge: 'bg-sky-50 text-sky-700 border-sky-200', bar: 'from-sky-400 to-blue-500' },
             purple:  { bg: 'bg-purple-100',  text: 'text-purple-600',  badge: 'bg-purple-50 text-purple-700 border-purple-200', bar: 'from-purple-400 to-indigo-500' }
         };
 
@@ -890,7 +1059,7 @@
         // 全域狀態
         let appState = {
             config: {
-                className: '高二一班 班級幹部選舉',
+                className: '高二一班・班級幹部選舉',
                 phase: 'nomination',
                 totalStudents: 35,
                 maxCandidates: 0, // 每個幹部最多候選人數，0 = 不限
@@ -1162,8 +1331,12 @@
 
         // ==================== UI 渲染 ====================
         function renderHeader() {
-            document.getElementById('header-class-name').textContent = appState.config.className;
-            document.getElementById('results-class-title').textContent = `${appState.config.className} 開票實況`;
+            const rawClassName = (appState.config.className || '').trim();
+            const displayClassName = !rawClassName ? '高二一班・班級幹部選舉'
+                : rawClassName.replace(/^高二一班[\s・]*班級幹部選舉$/, '高二一班・班級幹部選舉');
+            document.getElementById('header-class-name').textContent = displayClassName;
+            document.getElementById('results-class-title').textContent = `${displayClassName} 開票實況`;
+            document.title = displayClassName;
             document.getElementById('max-seat-display').textContent = Math.max(...eligibleSeats());
             document.getElementById('results-total-students').textContent = eligibleSeats().length;
 
@@ -1176,8 +1349,8 @@
                 badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-700';
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>投票階段`;
             } else {
-                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700';
-                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>即時開票`;
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>即時開票`;
             }
 
             document.querySelectorAll('.phase-toggle').forEach(btn => {
@@ -1189,7 +1362,7 @@
             }
 
             if (document.activeElement?.id !== 'admin-class-name') {
-                document.getElementById('admin-class-name').value = appState.config.className;
+                document.getElementById('admin-class-name').value = displayClassName;
             }
             if (document.activeElement?.id !== 'admin-max-candidates') {
                 document.getElementById('admin-max-candidates').value = getMaxCandidates();
