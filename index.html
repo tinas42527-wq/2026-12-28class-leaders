@@ -124,6 +124,16 @@
         body .phase-step.step-active{background:var(--deep)!important;color:#fff!important;border-color:transparent;box-shadow:0 8px 18px -10px rgba(67,56,202,.7)}
         body .phase-toggle.bg-indigo-600{background:var(--deep)!important;color:#fff!important;border-color:transparent!important}
         body .phase-toggle.bg-indigo-600::after{content:" ✓";font-weight:900}
+        body .live-switch{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.75);border:1px solid var(--line);cursor:pointer}
+        body .live-switch input{position:absolute;opacity:0;pointer-events:none}
+        body .live-switch-track{flex:none;width:48px;height:28px;border-radius:999px;background:#cbd5e1;position:relative;transition:background .2s ease}
+        body .live-switch-track::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(15,23,42,.25);transition:transform .2s ease}
+        body .live-switch input:checked + .live-switch-track{background:var(--deep)}
+        body .live-switch input:checked + .live-switch-track::after{transform:translateX(20px)}
+        body .live-switch input:focus-visible + .live-switch-track{outline:3px solid rgba(99,102,241,.45);outline-offset:2px}
+        body .live-switch-text{flex:1;min-width:0}
+        body .live-switch-state{flex:none;font-size:12px;font-weight:900;color:#64748b}
+        body .live-switch input:checked ~ .live-switch-state{color:#4338ca}
         /* 主內容與卡片：近白圓角柔影 */
         body main{width:100%}
         body #positions-grid,body #results-grid{display:grid;gap:20px}
@@ -755,6 +765,15 @@
                             即時開票
                         </button>
                     </div>
+                    <label class="live-switch" for="admin-live-results">
+                        <input type="checkbox" id="admin-live-results" onchange="setLiveResults(this.checked)">
+                        <span class="live-switch-track" aria-hidden="true"></span>
+                        <span class="live-switch-text">
+                            <span class="block text-sm font-bold text-slate-800">即時公布票數</span>
+                            <span class="block text-xs text-slate-500 mt-0.5">開啟後投票期間也公布①②高票，可能影響後投的人；關閉則開票才公布。</span>
+                        </span>
+                        <span id="admin-live-results-state" class="live-switch-state">關</span>
+                    </label>
                 </div>
 
                 <!-- 候選人來源 -->
@@ -1258,6 +1277,7 @@
                 maxCandidates: 0, // 每個幹部最多候選人數，0 = 不限
                 maxPerNominator: 1, // 每人每職位最多提名幾位（自薦不計），0 = 不限
                 votingMode: 'all',  // 'all' 一次投完；'step' 逐職位
+                liveResults: false, // 即時公布票數（預設關，教師開啟後投票期間也公布①②高票）
                 currentPos: '', roundId: 0, winners: {}, runoff: null, tieRunoff: null
             },
             positions: JSON.parse(JSON.stringify(DEFAULT_POSITIONS)),
@@ -1323,6 +1343,7 @@
 
                 if (data && typeof data === 'object') {
                     appState.config = { ...appState.config, currentPos: '', winners: {}, runoff: null, tieRunoff: null, ...(data.config || {}) };
+                    appState.config.liveResults = appState.config.liveResults === true;
                     appState.config.roster = asArray(appState.config.roster);
                     const cloudPositions = asArray(data.positions);
                     appState.positions = cloudPositions.length > 0
@@ -1474,6 +1495,7 @@
                     appState.votes = parsed.votes || {};
                     appState.votedSeats = parsed.votedSeats || {};
                     appState.receipts = parsed.receipts || {};
+                    appState.config.liveResults = appState.config.liveResults === true;
                     appState.config.roster = asArray(appState.config.roster);
                     lastSyncedConfig = clone(appState.config);
                     lastSyncedPositions = clone(appState.positions);
@@ -1571,6 +1593,11 @@
             if (document.activeElement?.id !== 'admin-total-students') {
                 document.getElementById('admin-total-students').value = appState.config.totalStudents;
             }
+            const liveSwitch = document.getElementById('admin-live-results');
+            if (liveSwitch) {
+                liveSwitch.checked = appState.config.liveResults === true;
+                document.getElementById('admin-live-results-state').textContent = liveSwitch.checked ? '開' : '關';
+            }
         }
 
         function getMaxCandidates() {
@@ -1587,6 +1614,9 @@
         }
 
         const isStepMode = () => appState.config.votingMode === 'step';
+        // 票數公布時機：開票階段永遠公布；投票階段只有教師開啟「即時公布」才公布
+        const resultsRevealed = () => appState.config.phase === 'results'
+            || (appState.config.phase === 'voting' && appState.config.liveResults === true);
         const roundKey = () => `${appState.config.votingMode}|${appState.config.currentPos}|${appState.config.roundId}|${appState.config.tieRunoff?.id || ''}|${appState.config.tieRunoff?.status || ''}`;
         const tieRunoffActive = () => !isStepMode() && appState.config.tieRunoff?.status === 'voting';
         let shownRound = null;
@@ -1942,15 +1972,16 @@
             const turnout = document.getElementById('wall-turnout');
             if (!wall) return;
             turnout.textContent = `投票率 ${rate}%（${votedCount} / ${totalStudents} 人）`;
-            const isResults = appState.config.phase === 'results';
-            const allocation = isResults ? allocateOfficers() : {};
+            const isResults = resultsRevealed();
+            // 投票期間即時公布只顯示①②高票、不定案：一次投完模式不標當選（逐職位已公布的當選者照常顯示）
+            const allocation = (appState.config.phase === 'results' || isStepMode()) ? allocateOfficers() : {};
             const nextState = {};
             wall.innerHTML = appState.positions.map((pos, idx) => {
                 const head = `<div class="wall-pos">${escapeHtml(pos.name)}</div>`;
                 if (!isResults) {
-                    return `<button type="button" class="wall-cell w${idx % 5}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} 開票後公布">
+                    return `<button type="button" class="wall-cell w${idx % 5}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} ${appState.config.phase === 'voting' ? '票數尚未公布' : '開票後公布'}">
                         ${head}
-                        <div class="wall-locked">🔒 開票後公布<br><span style="font-size:13px;opacity:.85">投票率 ${rate}%</span></div>
+                        <div class="wall-locked">🔒 ${appState.config.phase === 'voting' ? '票數尚未公布' : '開票後公布'}<br><span style="font-size:13px;opacity:.85">投票率 ${rate}%</span></div>
                     </button>`;
                 }
                 const posVotes = appState.votes[pos.id] || {};
@@ -2035,8 +2066,8 @@
             renderOverviewWall(votedCount, totalStudents, rate);
             const grid = document.getElementById('results-grid');
             const note = document.getElementById('results-allocation-note');
-            // 投票進行中不顯示票數，避免影響後投的人；開票階段才顯示
-            if (appState.config.phase !== 'results') {
+            // 投票進行中預設不顯示票數；教師開啟即時公布或進入開票階段才顯示
+            if (!resultsRevealed()) {
                 note.classList.add('hidden');
                 grid.innerHTML = appState.positions.map(pos => {
                     const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
@@ -2060,8 +2091,10 @@
                 safeIcons();
                 return;
             }
-            const allocation = allocateOfficers();
-            note.textContent = isStepMode()
+            const allocation = (appState.config.phase === 'results' || isStepMode()) ? allocateOfficers() : {};
+            note.textContent = appState.config.phase !== 'results'
+                ? '即時公布中：以下為目前票數與①②高票，投票結束、切到開票階段後才定案當選。'
+                : isStepMode()
                 ? '逐職位模式：已當選者不再列入後面的職位，每人最多一個幹部。'
                 : '依得票率分配：同一位同學若在多個職位領先，只擔任得票率最高的職位，其餘職位由次高票遞補（平手依票數、再依職位順序）。';
             note.classList.remove('hidden');
@@ -2694,6 +2727,14 @@
                 return renderCandidateSettings();
             }
             await saveCandidateConfig({ candidateMode: mode }, '已切換候選人來源');
+        };
+
+        window.setLiveResults = async function(on) {
+            appState.config.liveResults = on === true;
+            renderAll();
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            showToast(appState.config.liveResults ? '已開啟即時公布，投票期間也會顯示①②高票' : '已關閉即時公布，開票階段才公布票數', 'success');
         };
 
         window.setVotingMode = async function(mode) {
