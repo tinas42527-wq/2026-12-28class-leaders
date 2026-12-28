@@ -197,6 +197,57 @@
             body #view-nomination>div:first-child,body #view-results>div:first-child{border-radius:22px!important}
         }
 
+
+        /* 開票總覽牆：所有幹部同時看、投影大字、票數跳動閃爍 */
+        body #results-overview{margin-bottom:22px}
+        body .wall-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+        body .wall-head h3{font-size:clamp(20px,2.6vw,28px);font-weight:900;color:var(--ink)}
+        body .wall-head .wall-turnout{font-size:clamp(16px,2vw,20px);font-weight:900;color:#0f766e}
+        body #overview-wall{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+        @media(min-width:768px){body #overview-wall{grid-template-columns:repeat(3,1fr);gap:14px}}
+        @media(min-width:1100px){body #overview-wall{grid-template-columns:repeat(5,1fr)}}
+        body .wall-cell{
+            text-align:left;border:0;cursor:pointer;color:#fff;border-radius:20px;padding:16px;
+            box-shadow:0 16px 30px -16px rgba(30,27,75,.55);
+            transition:transform .15s ease,box-shadow .15s ease;min-width:0;
+        }
+        body .wall-cell:hover{transform:translateY(-3px)}
+        body .wall-cell:active{transform:scale(.98)}
+        body .wall-cell.w0{background:linear-gradient(135deg,#312e81,#4338ca 60%,#2563eb)}
+        body .wall-cell.w1{background:linear-gradient(135deg,#155e75,#0e7490 60%,#0d9488)}
+        body .wall-cell.w2{background:linear-gradient(135deg,#14532d,#15803d 60%,#65a30d)}
+        body .wall-cell.w3{background:linear-gradient(135deg,#4c1d95,#6d28d9 60%,#4338ca)}
+        body .wall-cell.w4{background:linear-gradient(135deg,#1e3a8a,#0369a1 60%,#0d9488)}
+        body .wall-pos{font-size:16px;font-weight:900;letter-spacing:.02em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        body .wall-leader{font-size:clamp(20px,2.2vw,26px);font-weight:900;line-height:1.25;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        body .wall-leader .wall-tag{font-size:11px;font-weight:900;background:#fbbf24;color:#451a03;border-radius:999px;padding:2px 8px;vertical-align:middle;margin-left:6px}
+        body .wall-nums{display:flex;align-items:baseline;gap:8px;margin-top:2px;flex-wrap:wrap}
+        body .wall-votes{font-size:clamp(30px,3.4vw,42px);font-weight:900;line-height:1.05;color:#fde68a}
+        body .wall-rate{font-size:17px;font-weight:900;color:#99f6e4}
+        body .wall-gap{font-size:13.5px;font-weight:800;color:#dbeafe}
+        body .wall-gap.tie{color:#fca5a5}
+        body .wall-track{height:12px;background:rgba(255,255,255,.22);border-radius:999px;overflow:hidden;margin-top:10px}
+        body .wall-bar{height:100%;border-radius:999px;background:linear-gradient(90deg,#fbbf24,#2dd4bf);transition:width .8s cubic-bezier(.34,1.56,.64,1)}
+        body .wall-locked{font-size:17px;font-weight:800;color:#dbeafe;margin-top:8px;line-height:1.5}
+        @keyframes wallFlash{0%{box-shadow:0 0 0 0 rgba(251,191,36,.95),0 16px 30px -16px rgba(30,27,75,.55)}100%{box-shadow:0 0 0 14px rgba(251,191,36,0),0 16px 30px -16px rgba(30,27,75,.55)}}
+        @keyframes wallPop{0%{transform:scale(1.45)}100%{transform:scale(1)}}
+        body .wall-cell.wall-flash{animation:wallFlash 1.1s ease-out 2}
+        body .wall-cell.wall-flash .wall-votes{display:inline-block;animation:wallPop .55s ease-out 2}
+        body #results-grid>div{scroll-margin-top:150px}
+        body #results-grid>div.result-flash{outline:4px solid #f59e0b;outline-offset:3px}
+        @media(max-width:640px){
+            body .wall-cell{padding:13px;border-radius:17px}
+            body .wall-pos{font-size:14.5px}
+            body .wall-leader{font-size:18px;white-space:normal}
+            body .wall-leader .wall-tag{font-size:10px;padding:1px 6px;margin-left:4px}
+            body .wall-votes{font-size:30px}
+            body .wall-gap{font-size:12.5px}
+        }
+        @media(prefers-reduced-motion:reduce){
+            body .wall-cell.wall-flash,body .wall-cell.wall-flash .wall-votes{animation:none}
+            body .wall-bar{transition:none}
+        }
+
         /* CDN 失敗備援：結構間距與深底白字（Tailwind 正常時數值相近、不衝突） */
         body main{padding:26px 18px 44px}
         body>header>div{padding:10px 18px 12px}
@@ -483,6 +534,14 @@
                 <div class="mt-6 h-3.5 w-full bg-white/10 rounded-full overflow-hidden">
                     <div id="results-turnout-bar" class="h-full bg-gradient-to-r from-indigo-500 via-teal-400 to-amber-400 rounded-full bar-transition" style="width: 0%"></div>
                 </div>
+            </div>
+
+            <div id="results-overview">
+                <div class="wall-head">
+                    <h3>📺 開票總覽牆</h3>
+                    <span class="wall-turnout" id="wall-turnout"></span>
+                </div>
+                <div id="overview-wall"></div>
             </div>
 
             <p id="results-allocation-note" class="hidden mb-6 px-5 py-4 rounded-2xl bg-indigo-50 border border-indigo-100 text-sm font-bold text-indigo-800"></p>
@@ -1719,6 +1778,82 @@
             document.getElementById('ballot-selected-count').textContent = count;
         };
 
+
+        // 開票總覽牆：所有幹部同時顯示領先者／票數／差距；投票階段只顯示投票率、不洩票
+        let prevWallState = {};
+        window.scrollToResultCard = function(posId) {
+            const el = document.getElementById('result-card-' + posId);
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('result-flash');
+            setTimeout(() => el.classList.remove('result-flash'), 1800);
+        };
+        function renderOverviewWall(votedCount, totalStudents, rate) {
+            const wall = document.getElementById('overview-wall');
+            const turnout = document.getElementById('wall-turnout');
+            if (!wall) return;
+            turnout.textContent = `投票率 ${rate}%（${votedCount} / ${totalStudents} 人）`;
+            const isResults = appState.config.phase === 'results';
+            const allocation = isResults ? allocateOfficers() : {};
+            const nextState = {};
+            wall.innerHTML = appState.positions.map((pos, idx) => {
+                const head = `<div class="wall-pos">${escapeHtml(pos.name)}</div>`;
+                if (!isResults) {
+                    return `<button type="button" class="wall-cell w${idx % 5}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} 開票後公布">
+                        ${head}
+                        <div class="wall-locked">🔒 開票後公布<br><span style="font-size:13px;opacity:.85">投票率 ${rate}%</span></div>
+                    </button>`;
+                }
+                const posVotes = appState.votes[pos.id] || {};
+                const ranked = getNomineesArray(pos.id)
+                    .map(n => ({ ...n, votes: posVotes[n.key] || 0 }))
+                    .sort((a, b) => b.votes - a.votes || (Number(a.seat) || 0) - (Number(b.seat) || 0));
+                const totalPosVotes = ranked.reduce((sum, n) => sum + n.votes, 0);
+                const winner = allocation[pos.id] || null;
+                const leader = winner
+                    ? (ranked.find(n => n.key === winner.key) || { seat: winner.seat, name: winner.name, votes: winner.votes })
+                    : (ranked[0] && ranked[0].votes > 0 ? ranked[0] : null);
+                if (!leader) {
+                    nextState[pos.id] = 'none:0';
+                    return `<button type="button" class="wall-cell w${idx % 5}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} 尚無得票">
+                        ${head}
+                        <div class="wall-leader">尚無得票</div>
+                        <div class="wall-nums"><span class="wall-votes">0</span><span class="wall-rate">票</span></div>
+                        <div class="wall-track"><div class="wall-bar" data-pct="0" style="width:0%"></div></div>
+                    </button>`;
+                }
+                const pct = totalPosVotes > 0 ? Math.round((leader.votes / totalPosVotes) * 100) : 0;
+                const second = ranked.find(n => n.key !== leader.key && n.votes > 0) || null;
+                const gap = second ? leader.votes - second.votes : null;
+                const rawTop = ranked[0];
+                const gapHtml = (winner && rawTop && rawTop.key !== leader.key)
+                    ? `<span class="wall-gap">依得票率分配遞補當選</span>`
+                    : second
+                    ? (gap === 0
+                        ? `<span class="wall-gap tie">⚡ 與第二名平手！</span>`
+                        : `<span class="wall-gap">領先第二名 ${gap} 票</span>`)
+                    : `<span class="wall-gap">目前無對手</span>`;
+                const stateKey = `${leader.key || leader.seat}:${leader.votes}`;
+                nextState[pos.id] = stateKey;
+                const changed = prevWallState[pos.id] && prevWallState[pos.id] !== stateKey;
+                const prevPct = prevWallState[pos.id + ':pct'];
+                return `<button type="button" class="wall-cell w${idx % 5}${changed ? ' wall-flash' : ''}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} ${leader.seat}號 ${escapeHtml(leader.name)} ${leader.votes}票">
+                    ${head}
+                    <div class="wall-leader">${leader.seat}號 ${escapeHtml(leader.name)}<span class="wall-tag">${winner ? '👑 當選' : '領先'}</span></div>
+                    <div class="wall-nums"><span class="wall-votes">${leader.votes}</span><span class="wall-rate">票・${pct}%</span>${gapHtml}</div>
+                    <div class="wall-track"><div class="wall-bar" data-pct="${pct}" style="width:${prevPct != null ? prevPct : 0}%"></div></div>
+                </button>`;
+            }).join('');
+            appState.positions.forEach(pos => {
+                const bar = wall.querySelector(`[onclick*="'${pos.id}'"] .wall-bar`);
+                if (bar) nextState[pos.id + ':pct'] = Number(bar.dataset.pct) || 0;
+            });
+            prevWallState = nextState;
+            requestAnimationFrame(() => {
+                wall.querySelectorAll('.wall-bar').forEach(bar => { bar.style.width = bar.dataset.pct + '%'; });
+            });
+        }
+
         function renderResultsView() {
             const seats = eligibleSeats();
             const totalStudents = seats.length;
@@ -1730,6 +1865,7 @@
             document.getElementById('results-turnout-rate').textContent = `${rate}%`;
             document.getElementById('results-turnout-bar').style.width = `${rate}%`;
 
+            renderOverviewWall(votedCount, totalStudents, rate);
             const grid = document.getElementById('results-grid');
             const note = document.getElementById('results-allocation-note');
             // 投票進行中不顯示票數，避免影響後投的人；開票階段才顯示
@@ -1741,7 +1877,7 @@
                     const winnerName = winnerKey ? appState.nominations[pos.id]?.[winnerKey]?.name : '';
                     const names = getNomineesArray(pos.id).map(n => `${n.seat}號 ${escapeHtml(n.name)}`).join('、');
                     return `
-                    <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+                    <div id="result-card-${pos.id}" class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
                         <div class="flex items-center gap-3 mb-3">
                             <div class="w-11 h-11 rounded-2xl ${c.bg} ${c.text} flex items-center justify-center">
                                 <i data-lucide="${pos.icon || 'star'}" class="w-5 h-5"></i>
@@ -1800,7 +1936,7 @@
                     : `<p class="text-xs text-slate-400 italic py-2">${isRosterMode() ? '尚無得票' : '尚無候選人'}</p>`;
 
                 return `
-                <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+                <div id="result-card-${pos.id}" class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center gap-3">
                             <div class="w-11 h-11 rounded-2xl ${c.bg} ${c.text} flex items-center justify-center">
