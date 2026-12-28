@@ -215,29 +215,21 @@
             font-size:13.5px;font-weight:900;color:#fff;background:var(--deep);
             box-shadow:0 10px 20px -10px rgba(67,56,202,.65)}
         body .wall-fs-btn:active{transform:scale(.96)}
-        body #overview-wall{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(5,minmax(0,1fr));gap:10px;flex:none;min-height:0}
-        @media(min-width:768px){body #overview-wall{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:12px}}
-        @media(min-width:1100px){body #overview-wall{grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}}
-        body #overview-wall.wall-compact .wall-cell{padding:7px 10px;border-radius:14px}
-        body #overview-wall.wall-compact .wall-pos{font-size:12px}
-        body #overview-wall.wall-compact .wall-leader{font-size:15px}
-        body #overview-wall.wall-compact .wall-votes{font-size:21px}
-        body #overview-wall.wall-compact .wall-rate{font-size:12px}
-        body #overview-wall.wall-compact .wall-gap{font-size:11px}
-        body #overview-wall.wall-compact .wall-cell .wall-nums{margin-bottom:4px;gap:4px}
+        /* 欄列由 JS 依幹部數量自動平均分配（同寬同高、一頁看完）；字級依格子大小縮放 */
+        body #overview-wall{display:grid;gap:10px;flex:none;min-height:0;
+            --wall-pad:12px;--wall-pos-size:15px;--wall-leader-size:22px;--wall-votes-size:36px;
+            --wall-rate-size:15px;--wall-gap-size:12.5px;--wall-track-h:10px}
+        body #overview-wall.wall-compact .wall-cell{border-radius:14px}
         body #results-overview:fullscreen #overview-wall{flex:1;height:auto!important}
         body #results-overview:fullscreen{padding:20px 24px;margin:0;
             background:linear-gradient(135deg,#fefce8,#ecfdf5 35%,#e0f2fe 70%,#ede9fe)}
-        body #results-overview:fullscreen .wall-pos{font-size:clamp(16px,2.4vh,22px)}
-        body #results-overview:fullscreen .wall-leader{font-size:clamp(22px,3.6vh,34px)}
-        body #results-overview:fullscreen .wall-votes{font-size:clamp(36px,6vh,58px)}
-        body #results-overview:fullscreen .wall-rate{font-size:clamp(17px,2.6vh,24px)}
-        body #results-overview:fullscreen .wall-gap{font-size:clamp(14px,2.2vh,19px)}
         body .wall-cell{
-            text-align:left;border:0;cursor:pointer;color:#fff;border-radius:20px;padding:clamp(10px,1.8vh,16px);
+            text-align:left;border:0;cursor:pointer;color:#fff;border-radius:20px;padding:var(--wall-pad);
             box-shadow:0 16px 30px -16px rgba(30,27,75,.55);
             transition:transform .15s ease,box-shadow .15s ease;min-width:0;min-height:0;overflow:hidden;
             display:flex;flex-direction:column;
+            /* 最後一列不滿時整列置中，格子仍同大小（用 translate 與 hover transform 分開，不被過渡動畫拖住） */
+            translate:var(--wall-shift,0px) 0;
         }
         body .wall-cell:hover{transform:translateY(-3px)}
         body .wall-cell:active{transform:scale(.98)}
@@ -246,19 +238,24 @@
         body .wall-cell.w2{background:linear-gradient(135deg,#14532d,#15803d 60%,#65a30d)}
         body .wall-cell.w3{background:linear-gradient(135deg,#4c1d95,#6d28d9 60%,#4338ca)}
         body .wall-cell.w4{background:linear-gradient(135deg,#1e3a8a,#0369a1 60%,#0d9488)}
-        body .wall-pos{font-size:clamp(13.5px,2vh,16px);font-weight:900;letter-spacing:.02em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        body .wall-leader{font-size:clamp(17px,2.9vh,26px);font-weight:900;line-height:1.2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        body .wall-pos{font-size:var(--wall-pos-size);font-weight:900;letter-spacing:.02em;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        body .wall-leader{font-size:var(--wall-leader-size);font-weight:900;line-height:1.2;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         body .wall-leader .wall-tag{font-size:11px;font-weight:900;background:#fbbf24;color:#451a03;border-radius:999px;padding:2px 8px;vertical-align:middle;margin-left:6px}
         body .wall-nums{display:flex;align-items:baseline;gap:8px;margin-top:1px;flex-wrap:wrap}
-        body .wall-votes{font-size:clamp(25px,4.6vh,42px);font-weight:900;line-height:1.05;color:#fde68a}
-        body .wall-rate{font-size:clamp(14px,2.1vh,17px);font-weight:900;color:#99f6e4}
-        body .wall-gap{font-size:clamp(12px,1.8vh,13.5px);font-weight:800;color:#dbeafe}
+        body .wall-votes{font-size:var(--wall-votes-size);font-weight:900;line-height:1.05;color:#fde68a}
+        body .wall-rate{font-size:var(--wall-rate-size);font-weight:900;color:#99f6e4}
+        body .wall-gap{font-size:var(--wall-gap-size);font-weight:800;color:#dbeafe}
         body .wall-gap.tie{color:#fca5a5}
-        body .wall-track{height:clamp(8px,1.5vh,12px);background:rgba(255,255,255,.22);border-radius:999px;overflow:hidden;margin-top:auto;padding-top:0;flex-shrink:0}
+        body .wall-track{height:var(--wall-track-h);background:rgba(255,255,255,.22);border-radius:999px;overflow:hidden;margin-top:auto;padding-top:0;flex-shrink:0}
         body .wall-cell .wall-nums{margin-bottom:8px}
         body .wall-pos,body .wall-leader,body .wall-nums,body .wall-locked{flex-shrink:0}
         body .wall-bar{height:100%;border-radius:999px;background:linear-gradient(90deg,#fbbf24,#2dd4bf);transition:width .8s cubic-bezier(.34,1.56,.64,1)}
-        body .wall-locked{font-size:17px;font-weight:800;color:#dbeafe;margin-top:8px;line-height:1.5}
+        body #overview-wall.wall-tiny .wall-cell{padding:5px 8px}
+        body #overview-wall.wall-tiny .wall-pos{line-height:1.1}
+        body #overview-wall.wall-tiny .wall-leader{margin-top:0;line-height:1.1}
+        body #overview-wall.wall-tiny .wall-cell .wall-nums{margin-bottom:2px;gap:4px}
+        body #overview-wall.wall-tiny .wall-track{height:4px}
+        body .wall-locked{font-size:calc(var(--wall-leader-size)*.78);font-weight:800;color:#dbeafe;margin-top:8px;line-height:1.5}
         @keyframes wallFlash{0%{box-shadow:0 0 0 0 rgba(251,191,36,.95),0 16px 30px -16px rgba(30,27,75,.55)}100%{box-shadow:0 0 0 14px rgba(251,191,36,0),0 16px 30px -16px rgba(30,27,75,.55)}}
         @keyframes wallPop{0%{transform:scale(1.45)}100%{transform:scale(1)}}
         body .wall-cell.wall-flash{animation:wallFlash 1.1s ease-out 2}
@@ -271,13 +268,9 @@
             body #view-results>div:first-child>div.relative>div:first-child>div:first-child{display:none}
             body #results-class-title{font-size:20px}
             body #results-voted-count,body #results-turnout-rate{font-size:24px}
-            body .wall-cell{padding:9px 11px;border-radius:15px}
-            body .wall-pos{font-size:13px}
-            body .wall-leader{font-size:16.5px;white-space:nowrap}
+            body .wall-cell{border-radius:15px}
+            body .wall-leader{white-space:nowrap}
             body .wall-leader .wall-tag{font-size:10px;padding:1px 6px;margin-left:4px}
-            body .wall-votes{font-size:24px}
-            body .wall-rate{font-size:13px}
-            body .wall-gap{font-size:11.5px}
             body .wall-cell .wall-nums{margin-bottom:5px;gap:5px}
             body .wall-locked{font-size:14px;margin-top:4px}
         }
@@ -1850,18 +1843,68 @@
 
         // 開票總覽牆：所有幹部同時顯示領先者／票數／差距；投票階段只顯示投票率、不洩票
         let prevWallState = {};
-        // 總覽牆高度貼合視窗：首屏一頁看完不滑動（細節卡在牆下方捲動看）
+        // 總覽牆自動平均分配：依幹部數量與牆面寬高選最佳欄列，
+        // 全部格子同寬同高、首屏一頁看完不滑動（細節卡在牆下方捲動看）
         function fitOverviewWall() {
             const box = document.getElementById('results-overview');
             const wall = document.getElementById('overview-wall');
             if (!box || !wall || document.getElementById('view-results').classList.contains('hidden')) return;
-            if (document.fullscreenElement === box) { box.style.height = '100%'; return; }
-            const top = wall.getBoundingClientRect().top + window.scrollY;
-            const avail = window.innerHeight - top - 12;
-            const h = Math.max(220, avail);
-            wall.style.height = h + 'px';
-            const rows = window.innerWidth >= 1100 ? 2 : window.innerWidth >= 768 ? 4 : 5;
-            wall.classList.toggle('wall-compact', h / rows < 102);
+            const n = wall.children.length;
+            if (!n) return;
+            const fullscreen = document.fullscreenElement === box;
+            if (fullscreen) box.style.height = '100%';
+            const W = wall.clientWidth || box.clientWidth;
+            let H;
+            if (fullscreen) {
+                H = wall.clientHeight;
+            } else {
+                const top = wall.getBoundingClientRect().top + window.scrollY;
+                H = Math.max(220, window.innerHeight - top - 12);
+                wall.style.height = H + 'px';
+            }
+            if (!W || !H) return;
+            const gap = fullscreen ? 16 : window.innerWidth < 640 ? 10 : 12;
+            // 欄數範圍：手機 2–3 欄、平板至多 5 欄、電腦至多 8 欄
+            const maxCols = Math.min(n, window.innerWidth < 640 ? 3 : window.innerWidth < 1100 ? 5 : 8);
+            const minCols = Math.min(n, 2);
+            let best = null;
+            for (let cols = minCols; cols <= maxCols; cols++) {
+                const rows = Math.ceil(n / cols);
+                const cellW = (W - gap * (cols - 1)) / cols;
+                const cellH = (H - gap * (rows - 1)) / rows;
+                if (cellW < 70 || cellH < 44) continue;
+                // 以可放字大小為準（寬高都要夠），空位越多扣分越多
+                const score = Math.min(cellH / 110, cellW / 210) - (cols * rows - n) * 0.015;
+                if (!best || score > best.score) best = { cols, rows, cellW, cellH, score };
+            }
+            if (!best) { // 極端小牆面：退回最少欄數硬塞，仍一頁看完
+                const cols = minCols, rows = Math.ceil(n / cols);
+                best = { cols, rows, cellW: (W - gap * (cols - 1)) / cols, cellH: (H - gap * (rows - 1)) / rows };
+            }
+            const { cols, rows, cellW, cellH } = best;
+            wall.style.gap = gap + 'px';
+            wall.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
+            wall.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`;
+            wall.dataset.cols = cols;
+            wall.dataset.rows = rows;
+            wall.classList.toggle('wall-compact', cellH < 102);
+            wall.classList.toggle('wall-tiny', cellH < 88);
+            // 字級依格子大小自動縮放（全螢幕投影再放大）
+            const scale = Math.max(0.5, Math.min(fullscreen ? 1.55 : 1.18, Math.min(cellH / 145, cellW / 205)));
+            const set = (k, v) => wall.style.setProperty(k, v.toFixed(1) + 'px');
+            set('--wall-pad', Math.max(5, Math.min(18, cellH * 0.09)));
+            set('--wall-pos-size', Math.max(10.5, 15 * scale));
+            set('--wall-leader-size', Math.max(12, 23 * scale));
+            set('--wall-votes-size', Math.max(17, 38 * scale));
+            set('--wall-rate-size', Math.max(10.5, 15 * scale));
+            set('--wall-gap-size', Math.max(10, 13 * scale));
+            set('--wall-track-h', Math.max(6, Math.min(14, 10 * scale)));
+            // 最後一列不滿：整列置中，格子大小不變
+            const lastCount = n - cols * (rows - 1);
+            const shift = lastCount < cols ? ((cols - lastCount) / 2) * (cellW + gap) : 0;
+            [...wall.children].forEach((cell, i) => {
+                cell.style.setProperty('--wall-shift', (i >= n - lastCount ? shift : 0).toFixed(1) + 'px');
+            });
         }
         window.toggleWallFullscreen = function() {
             const box = document.getElementById('results-overview');
