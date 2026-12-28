@@ -2225,6 +2225,7 @@
         window.openAdminModal = function() {
             openModal('admin-modal');
             fetchClassRegistry();
+            renderCandidateSettings(); // 開啟就回填已存名單（登入前面板隱藏，無副作用）
             if (appState.isAdminAuthenticated) {
                 document.getElementById('admin-login-view').classList.add('hidden');
                 document.getElementById('admin-panel-view').classList.remove('hidden');
@@ -2251,6 +2252,7 @@
                 document.getElementById('admin-login-view').classList.add('hidden');
                 document.getElementById('admin-panel-view').classList.remove('hidden');
                 renderHeader();
+                renderCandidateSettings();
                 renderAdminVotingProgress();
                 renderAdminPositionsList();
                 showToast('教師身分驗證成功', 'success');
@@ -2333,8 +2335,16 @@
         function renderCandidateSettings() {
             document.getElementById('admin-candidate-mode').value = appState.config.candidateMode || 'nominate';
             const box = document.getElementById('admin-roster');
-            if (document.activeElement !== box && !box.dataset.dirty) {
-                box.value = (appState.config.roster || []).map(r => `${r.seat} ${r.name}`).join('\n');
+            const savedRoster = rosterList().slice()
+                .sort((a, b) => Number(a.seat) - Number(b.seat))
+                .map(r => `${Number(r.seat)} ${String(r.name || '').trim()}`).join('\n');
+            // 未編輯時回填已存名單；編輯中清空文字框後 dirty 旗標會卡住，
+            // 重開教師管理（未聚焦且框內空白）也要回填，不能讓已存名單看起來消失。
+            // 框內有未儲存文字時保留，不覆蓋老師正在編輯的內容。
+            const boxEmpty = !box.value.trim();
+            if (document.activeElement !== box && (!box.dataset.dirty || (boxEmpty && savedRoster))) {
+                box.value = savedRoster;
+                delete box.dataset.dirty;
             }
             box.oninput = () => { box.dataset.dirty = '1'; };
         }
