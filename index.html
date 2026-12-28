@@ -115,6 +115,11 @@
         }
         body .tab-btn.bg-indigo-600::after{content:"✓";font-weight:900;margin-left:2px}
         body .phase-toggle{border-radius:999px!important;min-height:36px}
+        body #save-status{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;border:1px solid rgba(13,148,136,.35);background:rgba(204,251,241,.85);color:#0f766e;font-size:11.5px;font-weight:800;line-height:1.35;white-space:nowrap}
+        body #save-status.save-saving{border-color:rgba(99,102,241,.4);background:rgba(224,231,255,.9);color:#4338ca}
+        body #save-status.save-failed{border-color:#dc2626;background:#dc2626;color:#fff;box-shadow:0 6px 16px -6px rgba(220,38,38,.7)}
+        body #save-status.save-offline{border-color:rgba(217,119,6,.5);background:rgba(254,243,199,.95);color:#92400e}
+        @media(max-width:640px){body #save-status{font-size:11px;padding:2px 8px}}
         body .phase-step{min-height:32px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.65);color:#64748b;font-size:13px;font-weight:800;padding:4px 6px;white-space:nowrap}
         body .phase-step.step-active{background:var(--deep)!important;color:#fff!important;border-color:transparent;box-shadow:0 8px 18px -10px rgba(67,56,202,.7)}
         body .phase-toggle.bg-indigo-600{background:var(--deep)!important;color:#fff!important;border-color:transparent!important}
@@ -245,9 +250,7 @@
                                 <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
                                 提名階段
                             </span>
-                            <span id="sync-status" class="text-[11px] text-slate-500 inline-flex items-center gap-1">
-                                <i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> 連線中...
-                            </span>
+                            <span id="save-status" class="save-saving" role="status" aria-live="polite">儲存中…</span>
                         </div>
                     </div>
                 </div>
@@ -947,6 +950,30 @@
         function savePendingOps() {
             try { localStorage.setItem(PENDING_OPS_KEY, JSON.stringify(pendingOps)); } catch (_) {}
         }
+        let saveState = 'saving';
+        let lastSavedAt = null;
+        let activeWrites = 0;
+        let hasUnsavedFailure = false;
+        function setSaveStatus(state) {
+            saveState = state;
+            const el = document.getElementById('save-status');
+            if (!el) return;
+            el.className = state === 'saved' ? '' : 'save-' + state;
+            if (state === 'saved') {
+                if (!lastSavedAt) lastSavedAt = new Date();
+                const t = lastSavedAt.toLocaleTimeString('zh-TW', { hour12: false });
+                el.textContent = `✓ 已儲存到雲端 ${t}`;
+            } else if (state === 'saving') el.textContent = '儲存中…';
+            else if (state === 'failed') el.textContent = '⚠ 儲存失敗，請檢查網路';
+            else if (state === 'offline') el.textContent = '離線暫存，連線後自動上傳';
+        }
+        function markSaved() {
+            hasUnsavedFailure = false;
+            lastSavedAt = new Date();
+            if (activeWrites > 0) setSaveStatus('saving');
+            else if (pendingOps.length) setSaveStatus('offline');
+            else setSaveStatus('saved');
+        }
         function enqueueOp(op) {
             if (op.type === 'config') {
                 const existing = pendingOps.find(o => o.type === 'config');
@@ -962,6 +989,7 @@
                 pendingOps.push(op);
             }
             savePendingOps();
+            setSaveStatus('offline');
         }
         // 三方合併職位：cloud 為底，套用 local 相對 base 的新增/編輯/刪除，不蓋掉別人剛存的
         function mergePositions(base, local, cloud) {
@@ -982,6 +1010,8 @@
             return result;
         }
         async function cloudFetch(path, method = 'GET', payload) {
+            const isWrite = method !== 'GET';
+            if (isWrite) { activeWrites++; setSaveStatus('saving'); }
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 8000);
             try {
@@ -993,7 +1023,15 @@
                     body: payload !== undefined ? JSON.stringify(payload) : undefined
                 });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (isWrite) { activeWrites = Math.max(0, activeWrites - 1); markSaved(); }
                 return res;
+            } catch (err) {
+                if (isWrite) {
+                    activeWrites = Math.max(0, activeWrites - 1);
+                    hasUnsavedFailure = true;
+                    setSaveStatus('failed');
+                }
+                throw err;
             } finally {
                 clearTimeout(timeoutId);
             }
@@ -1121,6 +1159,7 @@
                     const ok = await replayPendingOps();
                     if (!ok) {
                         isOfflineMode = true;
+                        setSaveStatus('offline');
                         updateSyncBadge(false);
                         document.getElementById('offline-banner').classList.remove('hidden');
                         if (isInitial) loadLocalBackup();
@@ -1130,6 +1169,10 @@
                 }
 
                 isOfflineMode = false;
+                if (pendingOps.length) setSaveStatus('offline');
+                else if (hasUnsavedFailure && saveState === 'failed') setSaveStatus('failed');
+                else if (isInitial || afterReplay || saveState !== 'saved') markSaved();
+                else setSaveStatus('saved');
                 updateSyncBadge(true);
                 document.getElementById('offline-banner').classList.add('hidden');
 
@@ -1165,6 +1208,7 @@
                 console.warn('Firebase REST API 連線失敗，切換至單機模式:', err);
                 if (isInitial || !isOfflineMode) {
                     isOfflineMode = true;
+                    setSaveStatus('offline');
                     updateSyncBadge(false);
                     const reasonEl = document.getElementById('offline-reason');
                     if (reasonEl) {
@@ -1238,6 +1282,7 @@
             console.error('寫入雲端失敗，已暫存離線佇列:', err);
             enqueueOp(op);
             isOfflineMode = true;
+            setSaveStatus('offline');
             updateSyncBadge(false);
             document.getElementById('offline-banner').classList.remove('hidden');
             showToast('雲端同步失敗，已暫存本機，重連後自動上傳', 'warning');
@@ -1307,16 +1352,13 @@
         }
 
         function updateSyncBadge(status) {
-            const el = document.getElementById('sync-status');
-            if (!el) return;
+            if (status === 'loading') { setSaveStatus('saving'); return; }
             if (status === true) {
-                el.innerHTML = `<i data-lucide="cloud" class="w-3.5 h-3.5 text-teal-500"></i> <span class="text-teal-600 font-bold">雲端即時同步</span>`;
-            } else if (status === 'loading') {
-                el.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-indigo-500"></i> <span class="text-indigo-600 font-bold">連線中...</span>`;
-            } else {
-                el.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-amber-500"></i> <span class="text-amber-600 font-bold">單機備援模式</span>`;
+                if (pendingOps.length) setSaveStatus('offline');
+                else if (!(hasUnsavedFailure && saveState === 'failed')) setSaveStatus(saveState === 'saving' && activeWrites > 0 ? 'saving' : 'saved');
+                return;
             }
-            safeIcons();
+            setSaveStatus(pendingOps.length || isOfflineMode ? 'offline' : 'failed');
         }
 
         function hideLoading() {
@@ -2148,8 +2190,8 @@
                 // 送出失敗不標記已投票，保留選票讓同學按重試
                 console.error('送出選票失敗:', err);
                 isOfflineMode = true;
-                updateSyncBadge(false);
                 document.getElementById('offline-banner').classList.remove('hidden');
+                setSaveStatus('failed');
                 showToast('送出失敗，選票還沒送出，請確認網路後再按一次「確認送出選票」', 'error');
             } finally {
                 btn.disabled = false;
