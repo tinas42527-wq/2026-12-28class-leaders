@@ -15,7 +15,7 @@
     <!-- PDF 匯出 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script>
-        tailwind.config = {
+        if (window.tailwind) tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
@@ -179,7 +179,7 @@
                     </div>
                     <h2 class="text-2xl font-black text-slate-900">領取匿名選票</h2>
                     <p class="text-sm text-slate-500 mt-1.5">
-                        請輸入你的座號進行身分核對，每位同學限投一次。<br>
+                        請輸入你的座號與姓名進行身分核對，每位同學限投一次。<br>
                         <span class="text-teal-600 font-semibold">本系統採匿名投票，不會記錄你投給誰。</span>
                     </p>
                 </div>
@@ -192,8 +192,15 @@
                         <input type="number" id="voter-seat-input" min="1" max="60" required placeholder="例如：15"
                             class="w-full px-4 py-3.5 text-center text-2xl font-black rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none transition">
                     </div>
+                    <div>
+                        <label for="voter-name-input" class="block text-sm font-bold text-slate-700 mb-2">
+                            請輸入你的姓名（要和班級名單相符）
+                        </label>
+                        <input type="text" id="voter-name-input" required maxlength="20" placeholder="例如：王小明" autocomplete="off"
+                            class="w-full px-4 py-3.5 text-center text-2xl font-black rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none transition">
+                    </div>
                     <button type="submit" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-base shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2">
-                        <span>驗證座號並開始投票</span>
+                        <span>驗證身分並開始投票</span>
                         <i data-lucide="arrow-right" class="w-5 h-5"></i>
                     </button>
                 </form>
@@ -257,7 +264,7 @@
                 </div>
 
                 <button onclick="switchTab('results')" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-md">
-                    前往查看即時開票
+                    前往查看投票進度
                 </button>
             </div>
         </section>
@@ -652,6 +659,149 @@
         const LOCAL_STORAGE_KEY = 'class_election_backup_v2';
         const POLL_INTERVAL_MS = 4000;
 
+        // 教師密碼只存雜湊，原始碼看不到密碼本身（前端雜湊仍只是嚇阻，
+        // 真正安全需在 Firebase 主控台設定資料庫規則＋登入驗證）
+        const ADMIN_PASSWORD_HASH = 'b8040c920810bcd577aa9a233ecd981a98bc542b0fe4ed14bae33cf813aa3f29';
+        const PENDING_OPS_KEY = 'class_election_pending_ops_v1';
+        let pendingOps = [];
+        let lastSyncedConfig = null;
+        let lastSyncedPositions = null;
+
+        function safeIcons() {
+            try { if (window.lucide && lucide.createIcons) lucide.createIcons(); } catch (_) {}
+        }
+        function csvCell(v) {
+            return '"' + String(v ?? '').replace(/"/g, '""') + '"';
+        }
+        function normalizeName(v) {
+            return String(v || '').replace(/\s+/g, '').trim();
+        }
+        function asArray(v) {
+            if (Array.isArray(v)) return v.filter(x => x != null);
+            if (v && typeof v === 'object') {
+                return Object.keys(v).sort((a, b) => Number(a) - Number(b)).map(k => v[k]).filter(x => x != null);
+            }
+            return [];
+        }
+        function rosterList() {
+            return asArray(appState.config.roster).filter(r => r && Number(r.seat) >= 1);
+        }
+        // 有名單時以名單座號為準（缺號不算），沒名單才用 1..總人數
+        function eligibleSeats() {
+            const roster = rosterList();
+            if (roster.length) return roster.map(r => Number(r.seat)).sort((a, b) => a - b);
+            const total = Math.max(1, Number(appState.config.totalStudents) || 35);
+            return Array.from({ length: total }, (_, i) => i + 1);
+        }
+        function candidateSeat(posId, key) {
+            const n = appState.nominations[posId]?.[key];
+            if (n && Number(n.seat)) return Number(n.seat);
+            const m = /^s(\d+)$/.exec(String(key || ''));
+            return m ? Number(m[1]) : null;
+        }
+        function clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+        function loadPendingOps() {
+            try {
+                const raw = localStorage.getItem(PENDING_OPS_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) pendingOps = parsed;
+                }
+            } catch (_) {}
+        }
+        function savePendingOps() {
+            try { localStorage.setItem(PENDING_OPS_KEY, JSON.stringify(pendingOps)); } catch (_) {}
+        }
+        function enqueueOp(op) {
+            if (op.type === 'config') {
+                const existing = pendingOps.find(o => o.type === 'config');
+                if (existing) existing.diff = { ...existing.diff, ...op.diff };
+                else pendingOps.push(op);
+            } else if (op.type === 'positions') {
+                const existing = pendingOps.find(o => o.type === 'positions');
+                if (existing) existing.positions = op.positions; // 保留最初的 base
+                else pendingOps.push(op);
+            } else if (op.type === 'ballot') {
+                if (!pendingOps.some(o => o.type === 'ballot' && o.seat === op.seat)) pendingOps.push(op);
+            } else {
+                pendingOps.push(op);
+            }
+            savePendingOps();
+        }
+        // 三方合併職位：cloud 為底，套用 local 相對 base 的新增/編輯/刪除，不蓋掉別人剛存的
+        function mergePositions(base, local, cloud) {
+            const baseMap = new Map(asArray(base).map(x => [x.id, x]));
+            const localMap = new Map(asArray(local).map(x => [x.id, x]));
+            const result = [];
+            const seen = new Set();
+            for (const cp of asArray(cloud)) {
+                if (baseMap.has(cp.id) && !localMap.has(cp.id)) continue; // 本機刪掉的
+                const lp = localMap.get(cp.id);
+                const edited = lp && JSON.stringify(lp) !== JSON.stringify(baseMap.get(cp.id));
+                result.push(edited ? lp : cp);
+                seen.add(cp.id);
+            }
+            for (const lp of asArray(local)) {
+                if (!seen.has(lp.id) && !baseMap.has(lp.id)) result.push(lp); // 本機新增的
+            }
+            return result;
+        }
+        async function cloudFetch(path, method = 'GET', payload) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 8000);
+            try {
+                const res = await fetch(`${DB_BASE_URL}${path}`, {
+                    method,
+                    signal: controller.signal,
+                    cache: 'no-store',
+                    headers: payload !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+                    body: payload !== undefined ? JSON.stringify(payload) : undefined
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res;
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+        // 重連時先把離線佇列上傳合併，成功才下載覆蓋本機
+        async function replayPendingOps() {
+            for (const op of [...pendingOps]) {
+                try {
+                    if (op.type === 'ballot') {
+                        const check = await (await cloudFetch(`/election/votedSeats/${op.seat}.json`)).json();
+                        if (!check) await cloudFetch('/election.json', 'PATCH', op.patch);
+                        // 已投過就跳過，避免重複計票
+                    } else if (op.type === 'config') {
+                        await cloudFetch('/election/config.json', 'PATCH', op.diff);
+                    } else if (op.type === 'positions') {
+                        const cloud = asArray(await (await cloudFetch('/election/positions.json')).json());
+                        const merged = mergePositions(op.base, op.positions, cloud);
+                        await cloudFetch('/election/positions.json', 'PUT', merged);
+                    } else if (op.type === 'nomination') {
+                        const cur = await (await cloudFetch(`/election/${op.subPath}.json`)).json();
+                        const inc = op.payload;
+                        const merged = cur ? {
+                            seat: inc.seat,
+                            name: cur.name || inc.name,
+                            count: Math.max(Number(cur.count) || 1, Number(inc.count) || 1),
+                            by: { ...(cur.by || {}), ...(inc.by || {}) },
+                            reasons: [...new Set([...(cur.reasons || []), ...(inc.reasons || [])])].slice(-10)
+                        } : inc;
+                        await cloudFetch(`/election/${op.subPath}.json`, 'PUT', merged);
+                    } else {
+                        const path = op.subPath ? `/election/${op.subPath}.json` : '/election.json';
+                        await cloudFetch(path, op.method || 'PUT', op.payload);
+                    }
+                    pendingOps = pendingOps.filter(o => o !== op);
+                    savePendingOps();
+                } catch (err) {
+                    console.warn('離線資料上傳失敗，保留佇列稍後再試:', err);
+                    return false;
+                }
+            }
+            return true;
+        }
+
         // 顏色樣式對應表
         const COLOR_MAP = {
             amber:   { bg: 'bg-amber-100',   text: 'text-amber-600',   badge: 'bg-amber-50 text-amber-700 border-amber-200', bar: 'from-amber-400 to-orange-500' },
@@ -695,7 +845,9 @@
             nominations: {}, // { positionId: { "seat_name": { seat, name, count, reasons: [] } } }
             votes: {},       // { positionId: { "seat_name": count } }
             votedSeats: {},  // { "seat": timestamp }
+            receipts: {},    // { "seat": { code, ts } } 投票憑證，可查證
             currentVoterSeat: null,
+            currentVoterName: '',
             activeTab: 'nomination',
             isAdminAuthenticated: false
         };
@@ -705,6 +857,7 @@
 
         // ==================== 初始化與 REST API 同步 ====================
         async function initApp() {
+            loadPendingOps();
             await fetchCloudState(true);
             applyRoster();
             hideLoading();
@@ -715,49 +868,56 @@
         function startPolling() {
             if (pollTimer) clearInterval(pollTimer);
             pollTimer = setInterval(() => {
-                if (!isOfflineMode) fetchCloudState(false);
+                fetchCloudState(false); // 離線時也嘗試重連並上傳佇列
             }, POLL_INTERVAL_MS);
         }
 
-        // 從 Firebase RTDB REST API 讀取資料（含超時保護，確保不卡轉圈圈）
-        async function fetchCloudState(isInitial = false) {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 5000);
-
+        // 從 Firebase RTDB REST API 讀取資料（含超時保護）
+        async function fetchCloudState(isInitial = false, afterReplay = false) {
+            loadPendingOps();
             try {
-                const res = await fetch(DB_ENDPOINT, {
-                    method: 'GET',
-                    signal: controller.signal,
-                    cache: 'no-store'
-                });
-                clearTimeout(timeoutId);
+                const res = await cloudFetch('/election.json');
+                const data = await res.json();
 
-                if (!res.ok) {
-                    throw new Error(`HTTP ${res.status} (${res.status === 401 ? '權限被拒，請確認 Firebase 規則為測試模式' : '連線錯誤'})`);
+                // 有離線資料先上傳合併，成功後重新下載；失敗保留本機畫面不覆蓋
+                if (pendingOps.length && !afterReplay) {
+                    const ok = await replayPendingOps();
+                    if (!ok) {
+                        isOfflineMode = true;
+                        updateSyncBadge(false);
+                        document.getElementById('offline-banner').classList.remove('hidden');
+                        if (isInitial) loadLocalBackup();
+                        return;
+                    }
+                    return fetchCloudState(isInitial, true);
                 }
 
-                const data = await res.json();
                 isOfflineMode = false;
                 updateSyncBadge(true);
                 document.getElementById('offline-banner').classList.add('hidden');
 
                 if (data && typeof data === 'object') {
                     appState.config = { ...appState.config, currentPos: '', winners: {}, runoff: null, ...(data.config || {}) };
-                    appState.positions = Array.isArray(data.positions) && data.positions.length > 0
-                        ? data.positions
+                    appState.config.roster = asArray(appState.config.roster);
+                    const cloudPositions = asArray(data.positions);
+                    appState.positions = cloudPositions.length > 0
+                        ? cloudPositions
                         : JSON.parse(JSON.stringify(DEFAULT_POSITIONS));
-                    appState.nominations = data.nominations || {};
+                    appState.nominations = (data.nominations && typeof data.nominations === 'object') ? data.nominations : {};
                     appState.savedNominations = null;
-                    appState.votes = data.votes || {};
+                    appState.votes = (data.votes && typeof data.votes === 'object') ? data.votes : {};
                     appState.votedSeats = Object.fromEntries(Object.entries(data.votedSeats || {}).filter(([, v]) => v));
+                    appState.receipts = (data.receipts && typeof data.receipts === 'object') ? data.receipts : {};
+                    lastSyncedConfig = clone(appState.config);
+                    lastSyncedPositions = clone(appState.positions);
                 } else if (isInitial) {
-                    // 資料庫為空時，寫入預設結構
                     await writeToCloud('', {
                         config: appState.config,
                         positions: appState.positions,
                         nominations: {},
                         votes: {},
-                        votedSeats: {}
+                        votedSeats: {},
+                        receipts: {}
                     });
                 }
 
@@ -765,14 +925,13 @@
                     renderAll();
                 }
             } catch (err) {
-                clearTimeout(timeoutId);
                 console.warn('Firebase REST API 連線失敗，切換至單機模式:', err);
                 if (isInitial || !isOfflineMode) {
                     isOfflineMode = true;
                     updateSyncBadge(false);
                     const reasonEl = document.getElementById('offline-reason');
                     if (reasonEl) {
-                        reasonEl.textContent = `無法連線至 Firebase（${err.name === 'AbortError' ? '連線逾時' : err.message}），已自動切換為「單機模式」。`;
+                        reasonEl.textContent = `無法連線至 Firebase（${err.name === 'AbortError' ? '連線逾時' : err.message}），已自動切換為「單機模式」。離線操作會暫存，重連後自動上傳。`;
                     }
                     document.getElementById('offline-banner').classList.remove('hidden');
                     loadLocalBackup();
@@ -783,32 +942,77 @@
         // 寫入 Firebase RTDB REST API (PUT / PATCH)
         async function writeToCloud(subPath, payload, method = 'PUT') {
             saveLocalBackup();
-            if (isOfflineMode) return true;
 
+            // config：只送變更的欄位，寫入前重抓最新設定合併，不整包覆寫別人剛存的
+            if (subPath === 'config' && method === 'PUT') {
+                const base = lastSyncedConfig || {};
+                const diff = {};
+                for (const [k, v] of Object.entries(appState.config)) {
+                    if (JSON.stringify(v) !== JSON.stringify(base[k])) diff[k] = clone(v);
+                }
+                if (!Object.keys(diff).length) return true;
+                if (isOfflineMode) { enqueueOp({ type: 'config', diff }); saveLocalBackup(); return false; }
+                try {
+                    const cloudConfig = await (await cloudFetch('/election/config.json')).json() || {};
+                    await cloudFetch('/election/config.json', 'PATCH', diff);
+                    appState.config = { ...appState.config, ...cloudConfig, ...diff };
+                    appState.config.roster = asArray(appState.config.roster);
+                    lastSyncedConfig = clone(appState.config);
+                    saveLocalBackup();
+                    return true;
+                } catch (err) {
+                    return queueWriteFailure({ type: 'config', diff }, err);
+                }
+            }
+
+            // positions：寫入前重抓，三方合併後再寫
+            if (subPath === 'positions' && method === 'PUT') {
+                const local = clone(appState.positions);
+                const base = clone(lastSyncedPositions || []);
+                if (isOfflineMode) { enqueueOp({ type: 'positions', base, positions: local }); saveLocalBackup(); return false; }
+                try {
+                    const cloud = asArray(await (await cloudFetch('/election/positions.json')).json());
+                    const merged = mergePositions(base, local, cloud);
+                    await cloudFetch('/election/positions.json', 'PUT', merged);
+                    appState.positions = merged;
+                    lastSyncedPositions = clone(merged);
+                    saveLocalBackup();
+                    return true;
+                } catch (err) {
+                    return queueWriteFailure({ type: 'positions', base, positions: local }, err);
+                }
+            }
+
+            const op = subPath && subPath.startsWith('nominations/')
+                ? { type: 'nomination', subPath, payload: clone(payload) }
+                : { type: 'generic', subPath, payload: clone(payload), method };
+            if (isOfflineMode) { enqueueOp(op); saveLocalBackup(); return false; }
             const path = subPath ? `/election/${subPath}.json` : `/election.json`;
             try {
-                const res = await fetch(`${DB_BASE_URL}${path}`, {
-                    method,
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                await cloudFetch(path, method, payload);
+                saveLocalBackup();
                 return true;
             } catch (err) {
-                console.error('寫入雲端失敗:', err);
-                isOfflineMode = true;
-                updateSyncBadge(false);
-                document.getElementById('offline-banner').classList.remove('hidden');
-                showToast('雲端同步失敗，已暫存至本機單機模式', 'warning');
-                return false;
+                return queueWriteFailure(op, err);
             }
+        }
+
+        function queueWriteFailure(op, err) {
+            console.error('寫入雲端失敗，已暫存離線佇列:', err);
+            enqueueOp(op);
+            isOfflineMode = true;
+            updateSyncBadge(false);
+            document.getElementById('offline-banner').classList.remove('hidden');
+            showToast('雲端同步失敗，已暫存本機，重連後自動上傳', 'warning');
+            saveLocalBackup();
+            return false;
         }
 
         window.retryCloudConnection = async function() {
             updateSyncBadge('loading');
             await fetchCloudState(false);
-            if (!isOfflineMode) {
-                showToast('已成功重新連線至 Firebase 雲端資料庫！', 'success');
+            if (!isOfflineMode && !pendingOps.length) {
+                showToast('已成功重新連線，離線資料已上傳同步！', 'success');
                 renderAll();
             } else {
                 showToast('仍無法連線至雲端，請確認網路或 Firebase 資料庫規則', 'error');
@@ -822,8 +1026,10 @@
                     positions: appState.positions,
                     nominations: appState.savedNominations || appState.nominations,
                     votes: appState.votes,
-                    votedSeats: appState.votedSeats
+                    votedSeats: appState.votedSeats,
+                    receipts: appState.receipts || {}
                 }));
+                savePendingOps();
             } catch (_) {}
         }
 
@@ -840,6 +1046,10 @@
                     appState.savedNominations = null;
                     appState.votes = parsed.votes || {};
                     appState.votedSeats = parsed.votedSeats || {};
+                    appState.receipts = parsed.receipts || {};
+                    appState.config.roster = asArray(appState.config.roster);
+                    lastSyncedConfig = clone(appState.config);
+                    lastSyncedPositions = clone(appState.positions);
                 }
             } catch (_) {}
         }
@@ -869,7 +1079,7 @@
             } else {
                 el.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-amber-500"></i> <span class="text-amber-600 font-bold">單機備援模式</span>`;
             }
-            lucide.createIcons();
+            safeIcons();
         }
 
         function hideLoading() {
@@ -887,15 +1097,15 @@
             renderAdminVotingProgress();
             renderAdminPositionsList();
             renderRoundPanel();
-            lucide.createIcons();
+            safeIcons();
         }
 
         // ==================== UI 渲染 ====================
         function renderHeader() {
             document.getElementById('header-class-name').textContent = appState.config.className;
             document.getElementById('results-class-title').textContent = `${appState.config.className} 開票實況`;
-            document.getElementById('max-seat-display').textContent = appState.config.totalStudents;
-            document.getElementById('results-total-students').textContent = appState.config.totalStudents;
+            document.getElementById('max-seat-display').textContent = Math.max(...eligibleSeats());
+            document.getElementById('results-total-students').textContent = eligibleSeats().length;
 
             const badge = document.getElementById('phase-badge');
             const phase = appState.config.phase;
@@ -1066,7 +1276,7 @@
             }).join('');
 
             document.getElementById('total-nominations-count').textContent = totalNoms;
-            lucide.createIcons();
+            safeIcons();
         }
 
         function renderBallotForm() {
@@ -1081,7 +1291,7 @@
                 const candidatesHtml = nominees.length > 0
                     ? nominees.map(n => `
                         <label class="cursor-pointer block">
-                            <input type="radio" name="vote_${pos.id}" value="${escapeHtml(n.key)}" onchange="updateBallotCount()" class="candidate-radio sr-only">
+                            <input type="radio" name="vote_${pos.id}" value="${escapeHtml(n.key)}" onchange="updateBallotCount(this)" class="candidate-radio sr-only">
                             <div class="p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 transition flex items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="text-xs font-bold text-slate-400">${n.seat} 號</div>
@@ -1096,7 +1306,7 @@
                     : `<div class="col-span-full text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">此職位目前沒有被提名的候選人</div>`;
 
                 const pickerHtml = isRosterMode() && nominees.length
-                    ? `<select name="vote_${pos.id}" onchange="updateBallotCount()" aria-label="${escapeHtml(pos.name)}" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white font-bold">
+                    ? `<select name="vote_${pos.id}" onchange="updateBallotCount(this)" aria-label="${escapeHtml(pos.name)}" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white font-bold">
                         <option value="">請選擇 1 位同學</option>
                         ${[...nominees].sort((a, b) => a.seat - b.seat).map(n => `<option value="${escapeHtml(n.key)}">${n.seat}號 ${escapeHtml(n.name)}</option>`).join('')}
                     </select>`
@@ -1115,19 +1325,37 @@
             }).join('');
 
             updateBallotCount();
-            lucide.createIcons();
+            safeIcons();
         }
 
-        window.updateBallotCount = function() {
+        window.updateBallotCount = function(changedEl) {
+            // 一次投完模式：同一位同學不可同時被選為多個幹部，選到重複就擋下
+            if (changedEl && changedEl.value && !isStepMode()) {
+                const changedPosId = changedEl.name.replace(/^vote_/, '');
+                const changedSeat = candidateSeat(changedPosId, changedEl.value);
+                if (changedSeat != null) {
+                    for (const pos of appState.positions) {
+                        if (pos.id === changedPosId) continue;
+                        const other = document.querySelector(`input[name="vote_${pos.id}"]:checked, select[name="vote_${pos.id}"]`);
+                        if (other?.value && candidateSeat(pos.id, other.value) === changedSeat) {
+                            const posName = appState.positions.find(x => x.id === changedPosId)?.name || '';
+                            showToast(`${changedSeat} 號已選為【${pos.name}】，同一位同學不能同時當多個幹部，請【${posName}】改選別人`, 'warning');
+                            if (changedEl.tagName === 'SELECT') changedEl.value = '';
+                            else changedEl.checked = false;
+                            break;
+                        }
+                    }
+                }
+            }
             const count = appState.positions.filter(pos => document.querySelector(`input[name="vote_${pos.id}"]:checked, select[name="vote_${pos.id}"]`)?.value).length;
             document.getElementById('ballot-selected-count').textContent = count;
         };
 
         function renderResultsView() {
-            const totalStudents = Math.max(1, Number(appState.config.totalStudents) || 35);
-            const votedKeys = Object.keys(appState.votedSeats || {}).map(Number);
-            const votedCount = votedKeys.filter(s => s >= 1 && s <= totalStudents).length;
-            const rate = Math.min(100, Math.round((votedCount / totalStudents) * 100));
+            const seats = eligibleSeats();
+            const totalStudents = seats.length;
+            const votedCount = seats.filter(seat => appState.votedSeats?.[seat]).length;
+            const rate = totalStudents ? Math.min(100, Math.round((votedCount / totalStudents) * 100)) : 0;
 
             document.getElementById('results-voted-count').textContent = votedCount;
             document.getElementById('results-total-students').textContent = totalStudents;
@@ -1135,6 +1363,30 @@
             document.getElementById('results-turnout-bar').style.width = `${rate}%`;
 
             const grid = document.getElementById('results-grid');
+            // 投票進行中不顯示票數，避免影響後投的人；開票階段才顯示
+            if (appState.config.phase !== 'results') {
+                grid.innerHTML = appState.positions.map(pos => {
+                    const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
+                    const winnerKey = isStepMode() ? appState.config.winners?.[pos.id] : null;
+                    const winnerName = winnerKey ? appState.nominations[pos.id]?.[winnerKey]?.name : '';
+                    const names = getNomineesArray(pos.id).map(n => `${n.seat}號 ${escapeHtml(n.name)}`).join('、');
+                    return `
+                    <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-11 h-11 rounded-2xl ${c.bg} ${c.text} flex items-center justify-center">
+                                <i data-lucide="${pos.icon || 'star'}" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="text-lg font-black text-slate-900">${escapeHtml(pos.name)}</h3>
+                        </div>
+                        ${winnerName
+                            ? `<p class="text-sm font-bold text-emerald-600">當選：${escapeHtml(winnerName)}</p>`
+                            : `<p class="text-sm text-slate-500">${appState.config.phase === 'voting' ? '投票進行中，票數將於開票階段公布。' : '尚未開始投票。'}</p>
+                               ${names && !isRosterMode() ? `<p class="text-xs text-slate-400 mt-2">候選人：${names}</p>` : ''}`}
+                    </div>`;
+                }).join('');
+                safeIcons();
+                return;
+            }
             grid.innerHTML = appState.positions.map(pos => {
                 const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
                 const posVotes = appState.votes[pos.id] || {};
@@ -1185,20 +1437,17 @@
                 </div>`;
             }).join('');
 
-            lucide.createIcons();
+            safeIcons();
         }
 
         // 教師管理面板：已投票進度與未投票座號清單
         function renderAdminVotingProgress() {
-            const totalStudents = Math.max(1, Number(appState.config.totalStudents) || 35);
+            const seats = eligibleSeats();
+            const totalStudents = seats.length;
             const votedSet = new Set(Object.keys(appState.votedSeats || {}).map(Number));
-            const votedCount = [...votedSet].filter(s => s >= 1 && s <= totalStudents).length;
-            const rate = Math.min(100, Math.round((votedCount / totalStudents) * 100));
-
-            const unvotedSeats = [];
-            for (let s = 1; s <= totalStudents; s++) {
-                if (!votedSet.has(s)) unvotedSeats.push(s);
-            }
+            const votedCount = seats.filter(seat => votedSet.has(seat)).length;
+            const rate = totalStudents ? Math.min(100, Math.round((votedCount / totalStudents) * 100)) : 0;
+            const unvotedSeats = seats.filter(seat => !votedSet.has(seat));
 
             const countEl = document.getElementById('admin-voted-count');
             const totalEl = document.getElementById('admin-total-count');
@@ -1228,7 +1477,7 @@
             }
 
             let gridHtml = '';
-            for (let s = 1; s <= totalStudents; s++) {
+            for (const s of seats) {
                 const isVoted = votedSet.has(s);
                 gridHtml += `
                     <div title="${s}號：${isVoted ? '已投票' : '未投票'}" class="h-8 rounded-lg flex items-center justify-center text-xs font-black transition-all ${
@@ -1239,7 +1488,7 @@
                 `;
             }
             gridEl.innerHTML = gridHtml;
-            lucide.createIcons();
+            safeIcons();
         }
 
         function renderAdminPositionsList() {
@@ -1270,7 +1519,7 @@
                 </div>`;
             }).join('');
 
-            lucide.createIcons();
+            safeIcons();
         }
 
         // ==================== 互動邏輯 ====================
@@ -1313,7 +1562,7 @@
                 </div>
             `).join('');
             openModal('sop-modal');
-            lucide.createIcons();
+            safeIcons();
         };
 
         window.openNominateModal = function(posId) {
@@ -1424,7 +1673,23 @@
         window.handleVerifySeat = function(e) {
             e.preventDefault();
             const seat = Number(document.getElementById('voter-seat-input').value);
-            if (!seat || seat < 1 || seat > appState.config.totalStudents) {
+            const name = document.getElementById('voter-name-input').value.trim();
+            const roster = rosterList();
+            if (!name) {
+                showToast('請輸入你的姓名', 'warning');
+                return;
+            }
+            if (roster.length) {
+                const entry = roster.find(r => Number(r.seat) === seat);
+                if (!entry) {
+                    showToast(`${seat || ''} 號不在班級名單中，請確認座號`, 'error');
+                    return;
+                }
+                if (normalizeName(entry.name) !== normalizeName(name)) {
+                    showToast('座號與姓名不相符，請確認你輸入的是自己的座號和姓名', 'error');
+                    return;
+                }
+            } else if (!seat || seat < 1 || seat > appState.config.totalStudents) {
                 showToast(`請輸入 1 到 ${appState.config.totalStudents} 之間的有效座號`, 'warning');
                 return;
             }
@@ -1434,6 +1699,7 @@
             }
 
             appState.currentVoterSeat = seat;
+            appState.currentVoterName = name;
             document.getElementById('current-voter-seat').textContent = seat;
             document.getElementById('voting-auth-card').classList.add('hidden');
             document.getElementById('voting-ballot-container').classList.remove('hidden');
@@ -1443,6 +1709,7 @@
 
         window.cancelVoting = function() {
             appState.currentVoterSeat = null;
+            appState.currentVoterName = '';
             document.getElementById('voting-ballot-container').classList.add('hidden');
             document.getElementById('voting-auth-card').classList.remove('hidden');
         };
@@ -1450,6 +1717,8 @@
         window.handleSubmitBallot = async function(e) {
             e.preventDefault();
             if (!appState.currentVoterSeat) return;
+            const btn = document.getElementById('submit-ballot-btn');
+            if (btn.disabled) return;
             if (!isOfflineMode) await fetchCloudState(false); // 確認本輪仍開放
             const seat = appState.currentVoterSeat;
             if (!seat || appState.config.phase !== 'voting') {
@@ -1461,48 +1730,89 @@
                 return;
             }
 
+            const ballotPositions = isStepMode()
+                ? appState.positions.filter(p => p.id === appState.config.currentPos)
+                : appState.positions;
             const selections = {};
-            appState.positions.forEach(pos => {
+            const missing = [];
+            ballotPositions.forEach(pos => {
                 const checked = document.querySelector(`input[name="vote_${pos.id}"]:checked, select[name="vote_${pos.id}"]`);
                 if (checked?.value) selections[pos.id] = checked.value;
+                else if (getBallotNominees(pos.id).length) missing.push(pos.name);
             });
-
-            if (Object.keys(selections).length === 0) {
-                showToast('請至少圈選一個職位再送出選票！', 'warning');
+            if (missing.length) {
+                showToast(`還有職位沒選：${missing.join('、')}，每個職位都要選 1 位才能送出`, 'warning');
+                return;
+            }
+            if (!Object.keys(selections).length) {
+                showToast('目前沒有可投的職位', 'warning');
+                return;
+            }
+            // 同一人不可同時當多個幹部（送出前再檢查一次）
+            const chosenSeats = Object.entries(selections).map(([posId, key]) => candidateSeat(posId, key)).filter(v => v != null);
+            if (new Set(chosenSeats).size !== chosenSeats.length) {
+                showToast('同一位同學被選了多個幹部，請改選後再送出', 'warning');
                 return;
             }
 
-            const btn = document.getElementById('submit-ballot-btn');
+            const ts = Date.now();
+            const receiptCode = `VOTE-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+            // 單次多路徑寫入：已投票座號＋收據＋各職位票數（資料庫端累加）一起完成
+            const patch = {
+                [`votedSeats/${seat}`]: ts,
+                [`receipts/${seat}`]: { code: receiptCode, ts }
+            };
+            for (const [posId, candKey] of Object.entries(selections)) {
+                patch[`votes/${posId}/${candKey}`] = { '.sv': { increment: 1 } };
+            }
+
             btn.disabled = true;
             btn.innerHTML = `<span>正在安全送出...</span>`;
-
-            try {
-                // 先更新本機狀態與遠端「已投票座號」
-                appState.votedSeats[seat] = Date.now();
-                await writeToCloud(`votedSeats/${seat}`, appState.votedSeats[seat], 'PUT');
-
-                // 分離累加各職位票數（匿名保護）
+            const applyLocal = () => {
+                appState.votedSeats[seat] = ts;
+                appState.receipts = appState.receipts || {};
+                appState.receipts[seat] = { code: receiptCode, ts };
                 for (const [posId, candKey] of Object.entries(selections)) {
                     if (!appState.votes[posId]) appState.votes[posId] = {};
                     appState.votes[posId][candKey] = (appState.votes[posId][candKey] || 0) + 1;
-                    // 由資料庫端累加，避免同時送出時互相覆蓋
-                    await writeToCloud(`votes/${posId}/${candKey}`, { '.sv': { increment: 1 } }, 'PUT');
                 }
-
+                saveLocalBackup();
+            };
+            const showSuccess = (queued) => {
                 document.getElementById('receipt-seat').textContent = `${seat} 號`;
-                document.getElementById('receipt-time').textContent = new Date().toLocaleTimeString('zh-TW', { hour12: false });
-                document.getElementById('receipt-code').textContent = `VOTE-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-
+                document.getElementById('receipt-time').textContent = new Date(ts).toLocaleTimeString('zh-TW', { hour12: false });
+                document.getElementById('receipt-code').textContent = receiptCode;
                 appState.currentVoterSeat = null;
+                appState.currentVoterName = '';
                 document.getElementById('voting-ballot-container').classList.add('hidden');
                 document.getElementById('voting-success-card').classList.remove('hidden');
                 renderAll();
-                showToast('選票已安全匿名送出！', 'success');
+                showToast(queued ? '目前離線，選票已暫存本機，重連後自動送出' : '選票已安全匿名送出！', queued ? 'warning' : 'success');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            try {
+                if (isOfflineMode) {
+                    enqueueOp({ type: 'ballot', seat, patch });
+                    applyLocal();
+                    showSuccess(true);
+                    return;
+                }
+                await cloudFetch('/election.json', 'PATCH', patch);
+                // 雲端確認成功後才顯示完成
+                applyLocal();
+                showSuccess(false);
+            } catch (err) {
+                // 送出失敗不標記已投票，保留選票讓同學按重試
+                console.error('送出選票失敗:', err);
+                isOfflineMode = true;
+                updateSyncBadge(false);
+                document.getElementById('offline-banner').classList.remove('hidden');
+                showToast('送出失敗，選票還沒送出，請確認網路後再按一次「確認送出選票」', 'error');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = `<i data-lucide="send" class="w-5 h-5"></i><span>確認送出選票</span>`;
-                lucide.createIcons();
+                safeIcons();
             }
         };
 
@@ -1518,18 +1828,28 @@
             }
         };
 
-        window.handleAdminLogin = function(e) {
+        window.handleAdminLogin = async function(e) {
             e.preventDefault();
-            if (document.getElementById('admin-password-input').value === '1234') {
+            const input = document.getElementById('admin-password-input').value;
+            let ok = false;
+            try {
+                const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('class-leaders-admin-v1:' + input));
+                const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+                ok = hex === ADMIN_PASSWORD_HASH;
+            } catch (_) {
+                showToast('此瀏覽器無法驗證密碼，請用 https 網址開啟', 'error');
+                return;
+            }
+            if (ok) {
                 appState.isAdminAuthenticated = true;
                 document.getElementById('admin-login-view').classList.add('hidden');
                 document.getElementById('admin-panel-view').classList.remove('hidden');
                 renderHeader();
                 renderAdminVotingProgress();
                 renderAdminPositionsList();
-                showToast('歡迎回來，老師！', 'success');
+                showToast('教師身分驗證成功', 'success');
             } else {
-                showToast('密碼錯誤', 'error');
+                showToast('管理密碼錯誤，請重新輸入', 'error');
             }
         };
 
@@ -1679,9 +1999,11 @@
             delete appState.votes[posId];
             delete appState.config.winners?.[posId];
             appState.votedSeats = {};
+            appState.receipts = {};
             if (appState.config.runoff?.posId !== posId) appState.config.runoff = null;
             await writeToCloud(`votes/${posId}`, null, 'PUT');
             await writeToCloud('votedSeats', {}, 'PUT');
+            await writeToCloud('receipts', {}, 'PUT');
             Object.assign(appState.config, { phase: 'voting', currentPos: posId, roundId: Date.now() });
             await writeToCloud('config', appState.config, 'PUT');
             renderAll();
@@ -1757,10 +2079,19 @@
             const pos = appState.positions.find(p => p.id === posId);
             if (!pos) return;
             document.getElementById('confirm-title').textContent = `確定刪除「${pos.name}」嗎？`;
-            document.getElementById('confirm-desc').textContent = '刪除後學生端將不再顯示此幹部職位。';
+            document.getElementById('confirm-desc').textContent = '刪除後學生端將不再顯示此幹部職位，該職位的提名與票數也會一併清除。';
             document.getElementById('confirm-ok-btn').onclick = async () => {
                 appState.positions = appState.positions.filter(p => p.id !== posId);
+                delete appState.nominations[posId];
+                if (appState.savedNominations) delete appState.savedNominations[posId];
+                delete appState.votes[posId];
+                if (appState.config.winners) delete appState.config.winners[posId];
+                if (appState.config.runoff?.posId === posId) appState.config.runoff = null;
+                if (appState.config.currentPos === posId) appState.config.currentPos = '';
                 await writeToCloud('positions', appState.positions, 'PUT');
+                await writeToCloud(`nominations/${posId}`, null, 'PUT');
+                await writeToCloud(`votes/${posId}`, null, 'PUT');
+                await writeToCloud('config', appState.config, 'PUT');
                 renderAll();
                 closeModal('confirm-modal');
                 showToast(`已刪除「${pos.name}」`, 'success');
@@ -1769,12 +2100,8 @@
         };
 
         window.copyUnvotedReminder = function() {
-            const totalStudents = Math.max(1, Number(appState.config.totalStudents) || 35);
             const votedSet = new Set(Object.keys(appState.votedSeats || {}).map(Number));
-            const unvotedSeats = [];
-            for (let s = 1; s <= totalStudents; s++) {
-                if (!votedSet.has(s)) unvotedSeats.push(s);
-            }
+            const unvotedSeats = eligibleSeats().filter(seat => !votedSet.has(seat));
             if (unvotedSeats.length === 0) {
                 showToast('全班同學都已經完成投票囉！', 'success');
                 return;
@@ -1797,12 +2124,12 @@
         };
 
         window.exportResultsCSV = function() {
-            let csv = '\uFEFF職位,座號,姓名,提名次數,正式得票數\n';
+            let csv = '\uFEFF' + ['職位', '座號', '姓名', '提名次數', '正式得票數'].map(csvCell).join(',') + '\n';
             appState.positions.forEach(pos => {
                 const nominees = getNomineesArray(pos.id);
                 const posVotes = appState.votes[pos.id] || {};
                 nominees.forEach(n => {
-                    csv += `"${pos.name}",${n.seat},"${n.name}",${n.count || 1},${posVotes[n.key] || 0}\n`;
+                    csv += [pos.name, n.seat, n.name, n.count || 1, posVotes[n.key] || 0].map(csvCell).join(',') + '\n';
                 });
             });
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1912,6 +2239,7 @@
                 closeModal('confirm-modal');
                 appState.votes = {};
                 appState.votedSeats = {};
+                appState.receipts = {};
                 Object.assign(appState.config, { currentPos: '', winners: {}, runoff: null, roundId: Date.now() });
                 if (type === 'all') {
                     appState.nominations = {};
@@ -1921,11 +2249,13 @@
                         positions: appState.positions,
                         nominations: {},
                         votes: {},
-                        votedSeats: {}
+                        votedSeats: {},
+                        receipts: {}
                     }, 'PUT');
                 } else {
                     await writeToCloud('votes', {}, 'PUT');
                     await writeToCloud('votedSeats', {}, 'PUT');
+                    await writeToCloud('receipts', {}, 'PUT');
                     await writeToCloud('config', appState.config, 'PUT');
                 }
                 renderAll();
