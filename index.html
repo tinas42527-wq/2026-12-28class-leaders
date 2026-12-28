@@ -1587,7 +1587,7 @@
             const grid = document.getElementById('positions-grid');
             let totalNoms = 0;
             if (isRosterMode()) {
-                grid.innerHTML = '<div class="col-span-full p-5 rounded-2xl bg-white border border-slate-200 space-y-3"><p class="font-bold text-slate-700">目前候選人來源是「全班都是候選人」，所以不用提名，直接到投票分頁投票。</p><p class="text-sm text-slate-500">想改回先提名再投票：老師點右上「教師管理」→ 候選人來源選「提名制」，再把開放階段切到「提名階段」。</p><button onclick="openAdminModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">教師管理（改提名制）</button></div>';
+                grid.innerHTML = '<div class="col-span-full p-5 rounded-2xl bg-white border border-slate-200 space-y-3"><p class="font-bold text-slate-700">目前候選人來源是「全班都是候選人」，所以不用提名，直接到投票分頁投票。</p><p class="text-sm text-slate-500">想改回先提名再投票：老師點右上「教師管理」→ 候選人來源選「提名制」，再把開放階段切到「提名階段」。</p></div>';
                 document.getElementById('total-nominations-count').textContent = 0;
                 return;
             }
