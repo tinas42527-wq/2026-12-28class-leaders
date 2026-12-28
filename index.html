@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高中班級幹部提名與投票系統</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 載入 Lucide 圖示庫 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PDF 匯出 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .bar-transition {
+            transition: width 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* 投票卡片選中效果 */
+        .candidate-radio:checked + div {
+            border-color: #4f46e5;
+            background-color: #eef2ff;
+            box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.2);
+        }
+        .candidate-radio:checked + div .check-icon {
+            opacity: 1;
+            transform: scale(1);
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 sm:h-20">
+                <!-- 左側：班級名稱與階段徽章 -->
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-teal-400 flex items-center justify-center text-white shadow-md shrink-0">
+                        <i data-lucide="vote" class="w-6 h-6"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 id="header-class-name" class="text-lg sm:text-xl font-black text-slate-900 truncate tracking-tight">
+                            高二一班 班級幹部選舉
+                        </h1>
+                        <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                            <span id="phase-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">
+                                <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                                提名階段
+                            </span>
+                            <span id="sync-status" class="text-[11px] text-slate-500 inline-flex items-center gap-1">
+                                <i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> 連線中...
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：教師管理按鈕 -->
+                <button onclick="openAdminModal()" class="inline-flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 transition-all shrink-0 border border-slate-200/80">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-indigo-600"></i>
+                    <span class="hidden sm:inline">教師管理</span>
+                    <span class="sm:hidden">管理</span>
+                </button>
+            </div>
+
+            <!-- 三大主要分頁導覽 -->
+            <nav class="flex gap-2 pb-3 overflow-x-auto no-scrollbar" aria-label="主要功能分頁">
+                <button onclick="switchTab('nomination')" id="tab-nomination" class="tab-btn flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold transition-all bg-indigo-600 text-white shadow-md shadow-indigo-200">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    <span>幹部提名</span>
+                </button>
+                <button onclick="switchTab('voting')" id="tab-voting" class="tab-btn flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    <i data-lucide="check-square" class="w-4 h-4"></i>
+                    <span>正式投票</span>
+                </button>
+                <button onclick="switchTab('results')" id="tab-results" class="tab-btn flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>即時開票</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 單機備援模式警告橫幅 -->
+    <div id="offline-banner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-800">
+            <div class="flex items-center gap-2 font-bold">
+                <i data-lucide="wifi-off" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                <span id="offline-reason">無法連線至 Firebase Realtime Database，已自動切換為「單機模式」（資料暫存於此瀏覽器）。</span>
+            </div>
+            <button onclick="retryCloudConnection()" class="px-3 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold transition self-start sm:self-center shrink-0">
+                重新連線雲端
+            </button>
+        </div>
+    </div>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- 載入中提示 -->
+        <div id="loading-overlay" class="flex flex-col items-center justify-center py-20 text-slate-500">
+            <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-4"></div>
+            <p class="font-medium">正在連線至班級選舉資料庫...</p>
+        </div>
+
+        <!-- ==================== 1. 幹部提名分頁 ==================== -->
+        <section id="view-nomination" class="hidden fade-in">
+            <div class="bg-gradient-to-r from-indigo-600 via-indigo-500 to-teal-500 rounded-3xl p-6 sm:p-8 text-white shadow-lg mb-8 relative overflow-hidden">
+                <div class="absolute right-0 top-0 -mt-8 -mr-8 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <span class="inline-block px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-bold mb-3">第一階段：公開提名與自薦</span>
+                        <h2 class="text-2xl sm:text-3xl font-black tracking-tight mb-2">推薦你心目中的神隊友！</h2>
+                        <p class="text-indigo-50 text-sm sm:text-base max-w-2xl">
+                            點選各幹部卡片上的「職責 SOP」了解工作內容，也可以直接點擊「提名 / 自薦」推薦適合的同學。
+                        </p>
+                    </div>
+                    <div class="bg-white/15 backdrop-blur-md rounded-2xl p-4 text-center shrink-0 border border-white/20">
+                        <div class="text-3xl font-black" id="total-nominations-count">0</div>
+                        <div class="text-xs font-medium text-indigo-100 mt-0.5">目前累積提名人次</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="nomination-closed-banner" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-3 text-amber-800">
+                <i data-lucide="info" class="w-5 h-5 shrink-0 text-amber-500"></i>
+                <p class="text-sm font-bold">目前非「提名階段」，頁面僅供瀏覽候選人名單與職責簡介，無法新增提名。</p>
+            </div>
+
+            <div id="positions-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- ==================== 2. 正式投票分頁 ==================== -->
+        <section id="view-voting" class="hidden fade-in">
+            <div id="voting-closed-banner" class="hidden max-w-2xl mx-auto text-center py-16 px-6 bg-white rounded-3xl border border-slate-200 shadow-sm">
+                <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+                    <i data-lucide="lock" class="w-8 h-8"></i>
+                </div>
+                <h2 class="text-2xl font-black text-slate-800 mb-2">目前尚未開放投票</h2>
+                <p class="text-slate-500 text-sm sm:text-base mb-6">
+                    請等待老師在「教師管理」面板將選舉切換至【投票階段】，即可開始進行匿名投票。
+                </p>
+                <button onclick="switchTab('nomination')" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 transition">
+                    返回查看幹部名單
+                </button>
+            </div>
+
+            <!-- 步驟 1：座號驗證 -->
+            <div id="voting-auth-card" class="hidden max-w-lg mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-lg border border-slate-100">
+                <div class="text-center mb-6">
+                    <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center">
+                        <i data-lucide="user-check" class="w-7 h-7"></i>
+                    </div>
+                    <h2 class="text-2xl font-black text-slate-900">領取匿名選票</h2>
+                    <p class="text-sm text-slate-500 mt-1.5">
+                        請輸入你的座號進行身分核對，每位同學限投一次。<br>
+                        <span class="text-teal-600 font-semibold">本系統採匿名投票，不會記錄你投給誰。</span>
+                    </p>
+                </div>
+
+                <form onsubmit="handleVerifySeat(event)" class="space-y-4">
+                    <div>
+                        <label for="voter-seat-input" class="block text-sm font-bold text-slate-700 mb-2">
+                            請輸入你的座號 (1 ~ <span id="max-seat-display">35</span>)
+                        </label>
+                        <input type="number" id="voter-seat-input" min="1" max="60" required placeholder="例如：15"
+                            class="w-full px-4 py-3.5 text-center text-2xl font-black rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none transition">
+                    </div>
+                    <button type="submit" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-base shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2">
+                        <span>驗證座號並開始投票</span>
+                        <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                    </button>
+                </form>
+            </div>
+
+            <!-- 步驟 2：選票表單 -->
+            <div id="voting-ballot-container" class="hidden max-w-4xl mx-auto">
+                <div class="bg-indigo-900 text-white rounded-2xl p-4 sm:p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+                    <div class="flex items-center gap-3">
+                        <div class="px-3 py-1.5 rounded-xl bg-white/15 font-black text-amber-300 text-lg">
+                            <span id="current-voter-seat">15</span> 號
+                        </div>
+                        <div>
+                            <div class="font-bold text-sm sm:text-base">選票已核發（匿名保護中）</div>
+                            <div class="text-xs text-indigo-200">請針對每個職位圈選 1 位候選人，確認無誤後送出</div>
+                        </div>
+                    </div>
+                    <button onclick="cancelVoting()" class="text-xs font-bold text-indigo-200 hover:text-white underline self-start sm:self-center">
+                        更換座號
+                    </button>
+                </div>
+
+                <form id="ballot-form" onsubmit="handleSubmitBallot(event)" class="space-y-6">
+                    <div id="ballot-positions-list" class="space-y-5"></div>
+
+                    <div class="sticky bottom-4 z-30 pt-4">
+                        <div class="bg-white/95 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div class="text-sm font-bold text-slate-600">
+                                已圈選：<span id="ballot-selected-count" class="text-indigo-600 text-lg font-black">0</span> / <span id="ballot-total-count">10</span> 個職位
+                            </div>
+                            <button type="submit" id="submit-ballot-btn" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-500 hover:from-indigo-700 hover:to-teal-600 active:scale-95 text-white font-black text-base shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2">
+                                <i data-lucide="send" class="w-5 h-5"></i>
+                                <span>確認送出選票</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 步驟 3：完成憑證 -->
+            <div id="voting-success-card" class="hidden max-w-lg mx-auto bg-white rounded-3xl p-8 text-center shadow-xl border border-teal-100 fade-in">
+                <div class="w-20 h-20 mx-auto mb-5 rounded-full bg-teal-100 text-teal-600 flex items-center justify-center">
+                    <i data-lucide="party-popper" class="w-10 h-10"></i>
+                </div>
+                <h2 class="text-3xl font-black text-slate-900 mb-2">投票完成！</h2>
+                <p class="text-slate-500 text-sm mb-6">感謝你參與班級民主投票，你的選票已安全匿名送出。</p>
+                
+                <div class="bg-slate-50 rounded-2xl p-5 border border-dashed border-slate-300 mb-6 text-left space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">完成座號</span>
+                        <span class="font-black text-slate-800" id="receipt-seat">-- 號</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">完成時間</span>
+                        <span class="font-bold text-slate-800" id="receipt-time">--:--</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">憑證編號</span>
+                        <span class="font-mono font-bold text-indigo-600" id="receipt-code">VOTE-XXXX</span>
+                    </div>
+                </div>
+
+                <button onclick="switchTab('results')" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-md">
+                    前往查看即時開票
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 3. 即時開票分頁 ==================== -->
+        <section id="view-results" class="hidden fade-in">
+            <div class="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl mb-8 relative overflow-hidden">
+                <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                    <div>
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-bold mb-3">
+                            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                            LIVE 即時同步開票中
+                        </div>
+                        <h2 class="text-2xl sm:text-4xl font-black tracking-tight" id="results-class-title">高二一班 幹部選舉開票</h2>
+                        <p class="text-slate-400 text-sm sm:text-base mt-1">得票數與投票率隨每位同學送出選票自動即時更新</p>
+                    </div>
+
+                    <div class="flex items-center gap-6 bg-white/5 border border-white/10 rounded-2xl p-5 shrink-0">
+                        <div>
+                            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">已投票人數</div>
+                            <div class="text-3xl sm:text-4xl font-black text-amber-400 mt-1">
+                                <span id="results-voted-count">0</span>
+                                <span class="text-lg text-slate-400 font-bold"> / <span id="results-total-students">35</span> 人</span>
+                            </div>
+                        </div>
+                        <div class="h-12 w-px bg-white/10"></div>
+                        <div>
+                            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">投票率</div>
+                            <div class="text-3xl sm:text-4xl font-black text-teal-400 mt-1" id="results-turnout-rate">0%</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6 h-3.5 w-full bg-white/10 rounded-full overflow-hidden">
+                    <div id="results-turnout-bar" class="h-full bg-gradient-to-r from-indigo-500 via-teal-400 to-amber-400 rounded-full bar-transition" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div id="results-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+        </section>
+
+    </main>
+
+    <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200/60 mt-auto">
+        高中班級幹部提名與投票系統 • Firebase Realtime Database REST API 即時同步
+    </footer>
+
+    <!-- ==================== 彈窗：職責 SOP ==================== -->
+    <div id="sop-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl fade-in relative">
+            <button onclick="closeModal('sop-modal')" class="absolute right-4 top-4 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <div class="flex items-center gap-3 mb-4">
+                <div id="sop-modal-icon" class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center"></div>
+                <div>
+                    <h3 id="sop-modal-title" class="text-xl font-black text-slate-900">班長</h3>
+                    <span class="text-xs font-bold text-indigo-600">幹部職責與工作清單 (SOP)</span>
+                </div>
+            </div>
+            <div id="sop-modal-content" class="space-y-2.5 text-sm text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-100"></div>
+            <button onclick="closeModal('sop-modal')" class="mt-5 w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800 transition">
+                我了解了
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：提名 / 自薦 ==================== -->
+    <div id="nominate-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl fade-in relative">
+            <button onclick="closeModal('nominate-modal')" class="absolute right-4 top-4 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <div class="mb-5">
+                <span class="text-xs font-bold text-indigo-600 uppercase tracking-wider">提名候選人</span>
+                <h3 class="text-2xl font-black text-slate-900 mt-0.5">提名【<span id="nominate-position-name">班長</span>】</h3>
+            </div>
+
+            <form onsubmit="handleSubmitNomination(event)" class="space-y-4">
+                <input type="hidden" id="nominate-position-id">
+                <p id="nominate-limit-hint" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800"></p>
+                
+                <label class="flex items-center gap-3 p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100 cursor-pointer">
+                    <input type="checkbox" id="self-nominate-check" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                    <span class="text-sm font-bold text-indigo-900">我要自薦（毛遂自薦當幹部！）</span>
+                </label>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">你的座號（提名人）*</label>
+                    <input type="number" id="nominator-seat" min="1" max="60" required placeholder="請填自己的座號"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none font-bold">
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="col-span-1">
+                        <label class="block text-xs font-bold text-slate-600 mb-1.5">被提名人座號 *</label>
+                        <input type="number" id="nominee-seat" min="1" max="60" required placeholder="05"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none font-bold">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-bold text-slate-600 mb-1.5">姓名或綽號 *</label>
+                        <input type="text" id="nominee-name" required maxlength="12" placeholder="王小明"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none font-bold">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">推薦理由（選填）</label>
+                    <input type="text" id="nominee-reason" maxlength="40" placeholder="例如：做事很細心、聲音宏亮很有領導力！"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
+                </div>
+
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="closeModal('nominate-modal')" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+                        取消
+                    </button>
+                    <button type="submit" id="submit-nominate-btn" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-200 transition">
+                        送出提名
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：教師管理面板 ==================== -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 sm:p-8 shadow-2xl fade-in relative">
+            <button onclick="closeModal('admin-modal')" class="absolute right-4 top-4 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <!-- 密碼驗證畫面 -->
+            <div id="admin-login-view" class="py-4">
+                <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-slate-900 text-white flex items-center justify-center">
+                    <i data-lucide="lock" class="w-7 h-7"></i>
+                </div>
+                <h3 class="text-xl font-black text-center text-slate-900">教師管理驗證</h3>
+                <div class="mb-6"></div>
+                <form onsubmit="handleAdminLogin(event)" class="max-w-xs mx-auto space-y-3">
+                    <input type="password" id="admin-password-input" placeholder="請輸入管理密碼" required
+                        class="w-full px-4 py-3 text-center rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none font-bold tracking-widest">
+                    <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition">
+                        登入管理面板
+                    </button>
+                </form>
+            </div>
+
+            <!-- 教師控制中心 -->
+            <div id="admin-panel-view" class="hidden space-y-6">
+                <div>
+                    <h3 class="text-2xl font-black text-slate-900 flex items-center gap-2">
+                        <i data-lucide="settings" class="w-6 h-6 text-indigo-600"></i> 教師管理中心
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-1">所有變更將立即同步至 Firebase 雲端資料庫與全班畫面</p>
+                </div>
+
+                <!-- 1. 切換選舉階段 -->
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                    <label class="block text-sm font-bold text-slate-800 mb-3">1. 切換目前開放階段</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setElectionPhase('nomination')" id="btn-phase-nomination" class="phase-toggle py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border transition">
+                            提名階段
+                        </button>
+                        <button onclick="setElectionPhase('voting')" id="btn-phase-voting" class="phase-toggle py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border transition">
+                            投票階段
+                        </button>
+                        <button onclick="setElectionPhase('results')" id="btn-phase-results" class="phase-toggle py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border transition">
+                            即時開票
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 候選人來源 -->
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <label for="admin-candidate-mode" class="block text-sm font-bold text-slate-800">候選人來源</label>
+                    <select id="admin-candidate-mode" onchange="setCandidateMode(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold">
+                        <option value="nominate">提名制（同學提名或自薦）</option>
+                        <option value="roster">全班都是候選人（使用下方名單）</option>
+                    </select>
+                    <label for="admin-roster" class="text-xs text-slate-500 block">全班名單：每行一位「座號 姓名」，例如 1 王小明</label>
+                    <textarea id="admin-roster" rows="6" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"></textarea>
+                    <button onclick="saveRoster()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">儲存名單</button>
+                </div>
+
+                <!-- 投票方式 -->
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <label for="admin-vote-mode" class="block text-sm font-bold text-slate-800">投票方式</label>
+                    <select id="admin-vote-mode" onchange="setVotingMode(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold">
+                        <option value="all">一次投完所有職位</option>
+                        <option value="step">逐職位投票（當選者不再列入後面的選票）</option>
+                    </select>
+                    <div id="admin-round-panel" class="hidden space-y-2">
+                        <select id="admin-round-pos" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold"></select>
+                        <div class="flex gap-2 flex-wrap">
+                            <button onclick="openRound()" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-bold">開放這一輪投票</button>
+                            <button onclick="closeRound()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">結束本輪並公布當選</button>
+                        </div>
+                        <p id="admin-round-status" class="text-xs font-bold text-slate-500"></p>
+                    </div>
+                </div>
+
+                <!-- 2. 班級與人數設定 -->
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <label class="block text-sm font-bold text-slate-800">2. 班級與人數設定</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="sm:col-span-2">
+                            <span class="text-xs text-slate-500 block mb-1">班級名稱</span>
+                            <input type="text" id="admin-class-name" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold">
+                        </div>
+                        <div>
+                            <span class="text-xs text-slate-500 block mb-1">全班人數</span>
+                            <input type="number" id="admin-total-students" min="1" max="60" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="admin-max-candidates" class="text-xs text-slate-500 block mb-1">每個幹部最多候選人數（0 = 不限，修改後自動儲存）</label>
+                        <input type="number" id="admin-max-candidates" min="0" max="60" step="1" onchange="saveMaxCandidates()" class="w-32 px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold">
+                    </div>
+                    <div>
+                        <label for="admin-max-per-nominator" class="text-xs text-slate-500 block mb-1">每人每個職位最多提名幾位（自薦不計，0 = 不限，修改後自動儲存）</label>
+                        <input type="number" id="admin-max-per-nominator" min="0" max="60" step="1" onchange="saveMaxPerNominator()" class="w-32 px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold">
+                    </div>
+                    <button onclick="saveClassSettings()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                        儲存班級設定
+                    </button>
+                </div>
+
+                <!-- 3. 已投票進度與未投票座號清單 -->
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <label class="block text-sm font-bold text-slate-800">3. 已投票進度與未投票座號清單</label>
+                        <button onclick="copyUnvotedReminder()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>一鍵複製提醒訊息</span>
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-xl p-3.5 border border-slate-200/80 space-y-2">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span class="text-slate-500">即時投票進度</span>
+                            <span class="text-slate-800">
+                                <span id="admin-voted-count" class="text-emerald-600 font-black text-sm">0</span> / <span id="admin-total-count">35</span> 人
+                                （<span id="admin-turnout-rate" class="text-indigo-600 font-black">0%</span>）
+                            </span>
+                        </div>
+                        <div class="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                            <div id="admin-turnout-bar" class="h-full bg-gradient-to-r from-emerald-400 to-indigo-500 rounded-full bar-transition" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="text-xs font-bold text-slate-600 flex items-center justify-between">
+                            <span>未投票座號徽章</span>
+                            <span id="admin-unvoted-count-badge" class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">0 人未投</span>
+                        </div>
+                        <div id="admin-unvoted-badges" class="flex flex-wrap gap-1.5 p-3 rounded-xl bg-white border border-slate-200/80 min-h-[44px] items-center"></div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs font-bold text-slate-600 flex-wrap gap-2">
+                            <span>全班座號狀態檢核表</span>
+                            <div class="flex items-center gap-3 text-[11px] font-medium text-slate-500">
+                                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-emerald-500 inline-block"></span> 已投票</span>
+                                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-amber-100 border border-amber-300 inline-block"></span> 未投票</span>
+                            </div>
+                        </div>
+                        <div id="admin-seat-grid" class="grid grid-cols-7 sm:grid-cols-10 gap-1.5 p-3 rounded-xl bg-white border border-slate-200/80"></div>
+                    </div>
+
+                    <div class="flex items-start gap-2 text-[11px] text-slate-500 bg-white/80 p-2.5 rounded-xl border border-slate-200/60">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-teal-600 shrink-0 mt-0.5"></i>
+                        <span>匿名保護說明：系統僅記錄各座號是否「已領票完成」，絕不將座號與選票內容綁定儲存，確保投票完全匿名。</span>
+                    </div>
+                </div>
+
+                <!-- 4. 幹部職稱與職責管理 -->
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="block text-sm font-bold text-slate-800">4. 幹部職稱與職責管理</label>
+                        <button onclick="openPositionEditor(null)" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增幹部
+                        </button>
+                    </div>
+                    <div id="admin-positions-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- 5. 資料匯出與重置 -->
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <label class="block text-sm font-bold text-slate-800">5. 匯出與資料管理</label>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportOfficersPDF()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                            <i data-lucide="file-text" class="w-4 h-4"></i> 匯出幹部名單 PDF
+                        </button>
+                        <button onclick="exportResultsCSV()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                            <i data-lucide="download" class="w-4 h-4"></i> 匯出 CSV 選舉報表
+                        </button>
+                        <button onclick="confirmResetAction('votes')" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold transition">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> 僅清空選票
+                        </button>
+                        <button onclick="confirmResetAction('all')" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i> 一鍵重置全部資料
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：新增/編輯幹部 ==================== -->
+    <div id="position-editor-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl fade-in relative">
+            <button onclick="closeModal('position-editor-modal')" class="absolute right-4 top-4 p-2 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <h3 id="pos-editor-title" class="text-xl font-black text-slate-900 mb-4">新增幹部</h3>
+            <form onsubmit="handleSavePosition(event)" class="space-y-4">
+                <input type="hidden" id="edit-pos-id">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">幹部職稱 *</label>
+                    <input type="text" id="edit-pos-name" required maxlength="10" placeholder="例如：環保股長"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 outline-none font-bold text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">代表圖示</label>
+                        <select id="edit-pos-icon" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold">
+                            <option value="crown">皇冠 (班長)</option>
+                            <option value="shield">盾牌 (副班長)</option>
+                            <option value="gavel">法槌 (風紀)</option>
+                            <option value="book-open">書本 (學藝)</option>
+                            <option value="wallet">錢包 (總務)</option>
+                            <option value="sparkles">閃亮 (衛生)</option>
+                            <option value="trophy">獎盃 (體育)</option>
+                            <option value="monitor">螢幕 (資訊/設備)</option>
+                            <option value="heart-handshake">愛心 (輔導)</option>
+                            <option value="megaphone">大聲公 (康樂)</option>
+                            <option value="recycle">回收 (環保)</option>
+                            <option value="star">星星 (通用)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">主題顏色</label>
+                        <select id="edit-pos-color" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold">
+                            <option value="indigo">靛藍色</option>
+                            <option value="amber">琥珀黃</option>
+                            <option value="rose">玫瑰紅</option>
+                            <option value="teal">湖水綠</option>
+                            <option value="emerald">翡翠綠</option>
+                            <option value="blue">天空藍</option>
+                            <option value="orange">活力橘</option>
+                            <option value="purple">優雅紫</option>
+                            <option value="pink">蜜桃粉</option>
+                            <option value="cyan">青藍色</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">職責 SOP（每行一項） *</label>
+                    <textarea id="edit-pos-sop" rows="4" required placeholder="負責督導班級垃圾分類&#10;定期提醒回收資源&#10;檢查外掃區清潔"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 outline-none text-sm"></textarea>
+                </div>
+                <div class="flex gap-3 pt-1">
+                    <button type="button" onclick="closeModal('position-editor-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">取消</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">儲存幹部</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：確認對話框 ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl fade-in">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirm-title" class="text-lg font-black text-slate-900 mb-2">確定要執行嗎？</h3>
+            <p id="confirm-desc" class="text-xs text-slate-500 mb-5"></p>
+            <div class="flex gap-3">
+                <button id="confirm-cancel-btn" onclick="closeModal('confirm-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">取消</button>
+                <button id="confirm-ok-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition">確定執行</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知容器 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // ==================== 資料庫與常數設定 ====================
+        const DB_BASE_URL = 'https://class-election-115-default-rtdb.asia-southeast1.firebasedatabase.app';
+        const DB_ENDPOINT = `${DB_BASE_URL}/election.json`;
+        const LOCAL_STORAGE_KEY = 'class_election_backup_v2';
+        const POLL_INTERVAL_MS = 4000;
+
+        // 顏色樣式對應表
+        const COLOR_MAP = {
+            amber:   { bg: 'bg-amber-100',   text: 'text-amber-600',   badge: 'bg-amber-50 text-amber-700 border-amber-200', bar: 'from-amber-400 to-orange-500' },
+            indigo:  { bg: 'bg-indigo-100',  text: 'text-indigo-600',  badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', bar: 'from-indigo-500 to-purple-500' },
+            rose:    { bg: 'bg-rose-100',    text: 'text-rose-600',    badge: 'bg-rose-50 text-rose-700 border-rose-200', bar: 'from-rose-400 to-pink-500' },
+            blue:    { bg: 'bg-blue-100',    text: 'text-blue-600',    badge: 'bg-blue-50 text-blue-700 border-blue-200', bar: 'from-blue-400 to-indigo-500' },
+            emerald: { bg: 'bg-emerald-100', text: 'text-emerald-600', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: 'from-emerald-400 to-teal-500' },
+            teal:    { bg: 'bg-teal-100',    text: 'text-teal-600',    badge: 'bg-teal-50 text-teal-700 border-teal-200', bar: 'from-teal-400 to-cyan-500' },
+            orange:  { bg: 'bg-orange-100',  text: 'text-orange-600',  badge: 'bg-orange-50 text-orange-700 border-orange-200', bar: 'from-orange-400 to-amber-500' },
+            cyan:    { bg: 'bg-cyan-100',    text: 'text-cyan-600',    badge: 'bg-cyan-50 text-cyan-700 border-cyan-200', bar: 'from-cyan-400 to-blue-500' },
+            pink:    { bg: 'bg-pink-100',    text: 'text-pink-600',    badge: 'bg-pink-50 text-pink-700 border-pink-200', bar: 'from-pink-400 to-rose-500' },
+            purple:  { bg: 'bg-purple-100',  text: 'text-purple-600',  badge: 'bg-purple-50 text-purple-700 border-purple-200', bar: 'from-purple-400 to-indigo-500' }
+        };
+
+        // 內建 10 大高中常見幹部與職責 SOP
+        const DEFAULT_POSITIONS = [
+            { id: 'monitor',      name: '班長',     icon: 'crown',           color: 'amber',   sop: ['代表班級參加班長集合與跨班協調', '主持班會並傳達學校重要公告', '協助導師處理班級突發狀況'] },
+            { id: 'vice_monitor', name: '副班長',   icon: 'shield',          color: 'indigo',  sop: ['每日確實填寫教室日誌與點名', '班長請假或公出時代理其職務', '協助統計各項班級調查表單'] },
+            { id: 'discipline',   name: '風紀股長', icon: 'gavel',           color: 'rose',    sop: ['維護早自習、午休與上課秩序', '登記班級出缺席與遲到狀況', '協助督導集合排隊效率'] },
+            { id: 'academic',     name: '學藝股長', icon: 'book-open',       color: 'blue',    sop: ['收發作業並提醒科任老師交辦事項', '負責教室後方佈告欄設計與更新', '協助舉辦班級讀書會或競賽'] },
+            { id: 'general',      name: '總務股長', icon: 'wallet',          color: 'emerald', sop: ['管理班費收支並定期公告明細', '統一收取講義費與班級雜費', '負責教室設備報修與公物保管'] },
+            { id: 'hygiene',      name: '衛生股長', icon: 'sparkles',        color: 'teal',    sop: ['分配與督導內外掃區打掃工作', '檢查垃圾分類與資源回收執行', '維持教室環境整潔與衛生用品補充'] },
+            { id: 'sports',       name: '體育股長', icon: 'trophy',          color: 'orange',  sop: ['體育課前帶領全班做暖身操', '協助借還體育器材與管理', '統籌運動會、班際球賽報名與訓練'] },
+            { id: 'it',           name: '資訊股長', icon: 'monitor',         color: 'cyan',    sop: ['管理教室投影機、電腦與音響設備', '協助老師處理數位教學工具連線', '維護班級群組重要資訊與檔案'] },
+            { id: 'counseling',   name: '輔導股長', icon: 'heart-handshake', color: 'pink',    sop: ['擔任同學與輔導室之間的橋樑', '協助轉達升學講座與心理測驗資訊', '關心班上同學適應狀況與氣氛'] },
+            { id: 'recreation',   name: '康樂股長', icon: 'megaphone',       color: 'purple',  sop: ['策劃班級慶生、同樂會與團康活動', '帶動班級活動氣氛與凝聚向心力', '協助規劃校外教學或班級聚餐'] }
+        ];
+
+        // 全域狀態
+        let appState = {
+            config: {
+                className: '高二一班 班級幹部選舉',
+                phase: 'nomination',
+                totalStudents: 35,
+                maxCandidates: 0, // 每個幹部最多候選人數，0 = 不限
+                maxPerNominator: 1, // 每人每職位最多提名幾位（自薦不計），0 = 不限
+                votingMode: 'all',  // 'all' 一次投完；'step' 逐職位
+                currentPos: '', roundId: 0, winners: {}, runoff: null
+            },
+            positions: JSON.parse(JSON.stringify(DEFAULT_POSITIONS)),
+            nominations: {}, // { positionId: { "seat_name": { seat, name, count, reasons: [] } } }
+            votes: {},       // { positionId: { "seat_name": count } }
+            votedSeats: {},  // { "seat": timestamp }
+            currentVoterSeat: null,
+            activeTab: 'nomination',
+            isAdminAuthenticated: false
+        };
+
+        let isOfflineMode = false;
+        let pollTimer = null;
+
+        // ==================== 初始化與 REST API 同步 ====================
+        async function initApp() {
+            await fetchCloudState(true);
+            applyRoster();
+            hideLoading();
+            renderAll();
+            startPolling();
+        }
+
+        function startPolling() {
+            if (pollTimer) clearInterval(pollTimer);
+            pollTimer = setInterval(() => {
+                if (!isOfflineMode) fetchCloudState(false);
+            }, POLL_INTERVAL_MS);
+        }
+
+        // 從 Firebase RTDB REST API 讀取資料（含超時保護，確保不卡轉圈圈）
+        async function fetchCloudState(isInitial = false) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+            try {
+                const res = await fetch(DB_ENDPOINT, {
+                    method: 'GET',
+                    signal: controller.signal,
+                    cache: 'no-store'
+                });
+                clearTimeout(timeoutId);
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status} (${res.status === 401 ? '權限被拒，請確認 Firebase 規則為測試模式' : '連線錯誤'})`);
+                }
+
+                const data = await res.json();
+                isOfflineMode = false;
+                updateSyncBadge(true);
+                document.getElementById('offline-banner').classList.add('hidden');
+
+                if (data && typeof data === 'object') {
+                    appState.config = { ...appState.config, currentPos: '', winners: {}, runoff: null, ...(data.config || {}) };
+                    appState.positions = Array.isArray(data.positions) && data.positions.length > 0
+                        ? data.positions
+                        : JSON.parse(JSON.stringify(DEFAULT_POSITIONS));
+                    appState.nominations = data.nominations || {};
+                    appState.savedNominations = null;
+                    appState.votes = data.votes || {};
+                    appState.votedSeats = Object.fromEntries(Object.entries(data.votedSeats || {}).filter(([, v]) => v));
+                } else if (isInitial) {
+                    // 資料庫為空時，寫入預設結構
+                    await writeToCloud('', {
+                        config: appState.config,
+                        positions: appState.positions,
+                        nominations: {},
+                        votes: {},
+                        votedSeats: {}
+                    });
+                }
+
+                if (!isInitial) {
+                    renderAll();
+                }
+            } catch (err) {
+                clearTimeout(timeoutId);
+                console.warn('Firebase REST API 連線失敗，切換至單機模式:', err);
+                if (isInitial || !isOfflineMode) {
+                    isOfflineMode = true;
+                    updateSyncBadge(false);
+                    const reasonEl = document.getElementById('offline-reason');
+                    if (reasonEl) {
+                        reasonEl.textContent = `無法連線至 Firebase（${err.name === 'AbortError' ? '連線逾時' : err.message}），已自動切換為「單機模式」。`;
+                    }
+                    document.getElementById('offline-banner').classList.remove('hidden');
+                    loadLocalBackup();
+                }
+            }
+        }
+
+        // 寫入 Firebase RTDB REST API (PUT / PATCH)
+        async function writeToCloud(subPath, payload, method = 'PUT') {
+            saveLocalBackup();
+            if (isOfflineMode) return true;
+
+            const path = subPath ? `/election/${subPath}.json` : `/election.json`;
+            try {
+                const res = await fetch(`${DB_BASE_URL}${path}`, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return true;
+            } catch (err) {
+                console.error('寫入雲端失敗:', err);
+                isOfflineMode = true;
+                updateSyncBadge(false);
+                document.getElementById('offline-banner').classList.remove('hidden');
+                showToast('雲端同步失敗，已暫存至本機單機模式', 'warning');
+                return false;
+            }
+        }
+
+        window.retryCloudConnection = async function() {
+            updateSyncBadge('loading');
+            await fetchCloudState(false);
+            if (!isOfflineMode) {
+                showToast('已成功重新連線至 Firebase 雲端資料庫！', 'success');
+                renderAll();
+            } else {
+                showToast('仍無法連線至雲端，請確認網路或 Firebase 資料庫規則', 'error');
+            }
+        };
+
+        function saveLocalBackup() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
+                    config: appState.config,
+                    positions: appState.positions,
+                    nominations: appState.savedNominations || appState.nominations,
+                    votes: appState.votes,
+                    votedSeats: appState.votedSeats
+                }));
+            } catch (_) {}
+        }
+
+        function loadLocalBackup() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState.config = { ...appState.config, ...(parsed.config || {}) };
+                    appState.positions = Array.isArray(parsed.positions) && parsed.positions.length > 0
+                        ? parsed.positions
+                        : JSON.parse(JSON.stringify(DEFAULT_POSITIONS));
+                    appState.nominations = parsed.nominations || {};
+                    appState.savedNominations = null;
+                    appState.votes = parsed.votes || {};
+                    appState.votedSeats = parsed.votedSeats || {};
+                }
+            } catch (_) {}
+        }
+
+        function isRosterMode() {
+            return appState.config.candidateMode === 'roster';
+        }
+
+        function applyRoster() {
+            if (isRosterMode()) {
+                if (!appState.savedNominations) appState.savedNominations = appState.nominations;
+                const all = Object.fromEntries((appState.config.roster || []).map(r => [`s${r.seat}`, { seat: r.seat, name: r.name, count: 0, reasons: [] }]));
+                appState.nominations = Object.fromEntries(appState.positions.map(p => [p.id, all]));
+            } else if (appState.savedNominations) {
+                appState.nominations = appState.savedNominations;
+                appState.savedNominations = null;
+            }
+        }
+
+        function updateSyncBadge(status) {
+            const el = document.getElementById('sync-status');
+            if (!el) return;
+            if (status === true) {
+                el.innerHTML = `<i data-lucide="cloud" class="w-3.5 h-3.5 text-teal-500"></i> <span class="text-teal-600 font-bold">雲端即時同步</span>`;
+            } else if (status === 'loading') {
+                el.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-indigo-500"></i> <span class="text-indigo-600 font-bold">連線中...</span>`;
+            } else {
+                el.innerHTML = `<i data-lucide="hard-drive" class="w-3.5 h-3.5 text-amber-500"></i> <span class="text-amber-600 font-bold">單機備援模式</span>`;
+            }
+            lucide.createIcons();
+        }
+
+        function hideLoading() {
+            document.getElementById('loading-overlay').classList.add('hidden');
+            switchTab(appState.activeTab, false);
+        }
+
+        function renderAll() {
+            applyRoster();
+            renderCandidateSettings();
+            renderHeader();
+            renderPhaseBanners();
+            renderNominationGrid();
+            renderResultsView();
+            renderAdminVotingProgress();
+            renderAdminPositionsList();
+            renderRoundPanel();
+            lucide.createIcons();
+        }
+
+        // ==================== UI 渲染 ====================
+        function renderHeader() {
+            document.getElementById('header-class-name').textContent = appState.config.className;
+            document.getElementById('results-class-title').textContent = `${appState.config.className} 開票實況`;
+            document.getElementById('max-seat-display').textContent = appState.config.totalStudents;
+            document.getElementById('results-total-students').textContent = appState.config.totalStudents;
+
+            const badge = document.getElementById('phase-badge');
+            const phase = appState.config.phase;
+            if (phase === 'nomination') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>提名階段`;
+            } else if (phase === 'voting') {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-700';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>投票階段`;
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>即時開票`;
+            }
+
+            document.querySelectorAll('.phase-toggle').forEach(btn => {
+                btn.className = 'phase-toggle py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition';
+            });
+            const activeBtn = document.getElementById(`btn-phase-${phase}`);
+            if (activeBtn) {
+                activeBtn.className = 'phase-toggle py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border border-indigo-600 bg-indigo-600 text-white shadow-sm transition';
+            }
+
+            if (document.activeElement?.id !== 'admin-class-name') {
+                document.getElementById('admin-class-name').value = appState.config.className;
+            }
+            if (document.activeElement?.id !== 'admin-max-candidates') {
+                document.getElementById('admin-max-candidates').value = getMaxCandidates();
+            }
+            if (document.activeElement?.id !== 'admin-max-per-nominator') {
+                document.getElementById('admin-max-per-nominator').value = getMaxPerNominator();
+            }
+            if (document.activeElement?.id !== 'admin-total-students') {
+                document.getElementById('admin-total-students').value = appState.config.totalStudents;
+            }
+        }
+
+        function getMaxCandidates() {
+            return Math.max(0, Math.floor(Number(appState.config.maxCandidates) || 0));
+        }
+
+        function isPositionFull(posId) {
+            const max = getMaxCandidates();
+            return max > 0 && getNomineesArray(posId).length >= max;
+        }
+
+        function getMaxPerNominator() {
+            return Math.max(0, Math.floor(Number(appState.config.maxPerNominator ?? 1) || 0));
+        }
+
+        const isStepMode = () => appState.config.votingMode === 'step';
+        const roundKey = () => `${appState.config.votingMode}|${appState.config.currentPos}|${appState.config.roundId}`;
+        let shownRound = null;
+
+        function getBallotNominees(posId) {
+            let list = getNomineesArray(posId);
+            if (!isStepMode()) return list;
+            const won = Object.entries(appState.config.winners || {})
+                .filter(([id]) => id !== posId)
+                .map(([id, key]) => Number(appState.nominations[id]?.[key]?.seat));
+            list = list.filter(n => !won.includes(Number(n.seat)));
+            const r = appState.config.runoff;
+            return r && r.posId === posId ? list.filter(n => r.keys.includes(n.key)) : list;
+        }
+
+        function renderRoundPanel() {
+            document.getElementById('admin-vote-mode').value = appState.config.votingMode || 'all';
+            document.getElementById('admin-round-panel').classList.toggle('hidden', !isStepMode());
+            const sel = document.getElementById('admin-round-pos');
+            const winners = appState.config.winners || {};
+            const nameOf = id => appState.nominations[id]?.[winners[id]]?.name;
+            if (document.activeElement !== sel) {
+                const keep = sel.value;
+                sel.innerHTML = appState.positions.map(p => `<option value="${p.id}">${escapeHtml(p.name)}${winners[p.id] ? `（當選：${escapeHtml(nameOf(p.id) || '')}）` : ''}</option>`).join('');
+                const next = appState.positions.find(p => !winners[p.id]);
+                sel.value = appState.positions.some(p => p.id === keep && !winners[p.id]) ? keep : (next || appState.positions[0])?.id;
+            }
+            const cur = appState.positions.find(p => p.id === appState.config.currentPos);
+            document.getElementById('admin-round-status').textContent = cur ? `投票中：${cur.name}` : '目前沒有開放中的輪次';
+        }
+
+        function renderPhaseBanners() {
+            const phase = appState.config.phase;
+            if (shownRound !== null && shownRound !== roundKey()) {
+                appState.currentVoterSeat = null;
+                document.getElementById('voting-ballot-container').classList.add('hidden');
+                document.getElementById('voting-success-card').classList.add('hidden');
+            }
+            shownRound = roundKey();
+            document.getElementById('nomination-closed-banner').classList.toggle('hidden', phase === 'nomination');
+
+            const isVotingOpen = phase === 'voting' && (!isStepMode() || Boolean(appState.config.currentPos));
+            document.getElementById('voting-closed-banner').classList.toggle('hidden', isVotingOpen);
+            if (!isVotingOpen) {
+                document.getElementById('voting-auth-card').classList.add('hidden');
+                document.getElementById('voting-ballot-container').classList.add('hidden');
+                document.getElementById('voting-success-card').classList.add('hidden');
+            } else if (!appState.currentVoterSeat && document.getElementById('voting-success-card').classList.contains('hidden')) {
+                document.getElementById('voting-auth-card').classList.remove('hidden');
+            }
+        }
+
+        function getNomineesArray(posId) {
+            const obj = appState.nominations[posId] || {};
+            return Object.entries(obj)
+                .map(([key, val]) => ({ key, ...val }))
+                .sort((a, b) => (b.count || 0) - (a.count || 0));
+        }
+
+        function renderNominationGrid() {
+            const grid = document.getElementById('positions-grid');
+            let totalNoms = 0;
+            if (isRosterMode()) {
+                grid.innerHTML = '<p class="col-span-full p-5 rounded-2xl bg-white border border-slate-200 font-bold text-slate-700">本次不需提名，全班同學都是候選人。請到投票分頁投票。</p>';
+                document.getElementById('total-nominations-count').textContent = 0;
+                return;
+            }
+
+            grid.innerHTML = appState.positions.map(pos => {
+                const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
+                const nominees = getNomineesArray(pos.id);
+                totalNoms += nominees.reduce((sum, n) => sum + (n.count || 0), 0);
+
+                const nomineesHtml = nominees.length > 0
+                    ? nominees.map(n => `
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${c.badge}">
+                            <span>${n.seat}號 ${escapeHtml(n.name)}</span>
+                            <span class="px-1.5 rounded-full bg-white/80 text-[11px] font-black">${n.count || 1}</span>
+                        </span>
+                    `).join('')
+                    : `<span class="text-xs text-slate-400 italic">尚未有人被提名，快來搶頭香！</span>`;
+
+                const canNominate = appState.config.phase === 'nomination';
+                const max = getMaxCandidates();
+                const full = isPositionFull(pos.id);
+                const countText = max > 0 ? `${nominees.length} / ${max} 位候選人${full ? '（已額滿）' : ''}` : `${nominees.length} 位候選人`;
+
+                return `
+                <article class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-all flex flex-col">
+                    <div class="flex items-start justify-between gap-3 mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-2xl ${c.bg} ${c.text} flex items-center justify-center shrink-0">
+                                <i data-lucide="${pos.icon || 'star'}" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-black text-slate-900">${escapeHtml(pos.name)}</h3>
+                                <p class="text-xs font-medium ${full ? 'text-amber-600' : 'text-slate-400'}">${countText}</p>
+                            </div>
+                        </div>
+                        <button onclick="openSopModal('${pos.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition flex items-center gap-1 shrink-0">
+                            <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                            <span>職責 SOP</span>
+                        </button>
+                    </div>
+
+                    <div class="flex-1 bg-slate-50/80 rounded-2xl p-3.5 mb-4 border border-slate-100">
+                        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">目前提名名單（次數）</div>
+                        <div class="flex flex-wrap gap-1.5">${nomineesHtml}</div>
+                    </div>
+
+                    <button onclick="openNominateModal('${pos.id}')" ${canNominate ? '' : 'disabled'}
+                        class="w-full py-3 rounded-2xl font-bold text-sm transition flex items-center justify-center gap-2 ${canNominate
+                            ? 'bg-slate-900 hover:bg-indigo-600 active:scale-[0.98] text-white shadow-sm'
+                            : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>${!canNominate ? '提名已截止' : full ? '名額已滿・可附議現有人選' : '提名同學 / 我要自薦'}</span>
+                    </button>
+                </article>`;
+            }).join('');
+
+            document.getElementById('total-nominations-count').textContent = totalNoms;
+            lucide.createIcons();
+        }
+
+        function renderBallotForm() {
+            const list = document.getElementById('ballot-positions-list');
+            const ballotPositions = isStepMode() ? appState.positions.filter(p => p.id === appState.config.currentPos) : appState.positions;
+            document.getElementById('ballot-total-count').textContent = ballotPositions.length;
+
+            list.innerHTML = ballotPositions.map(pos => {
+                const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
+                const nominees = getBallotNominees(pos.id);
+
+                const candidatesHtml = nominees.length > 0
+                    ? nominees.map(n => `
+                        <label class="cursor-pointer block">
+                            <input type="radio" name="vote_${pos.id}" value="${escapeHtml(n.key)}" onchange="updateBallotCount()" class="candidate-radio sr-only">
+                            <div class="p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 transition flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-slate-400">${n.seat} 號</div>
+                                    <div class="font-black text-slate-900 truncate">${escapeHtml(n.name)}</div>
+                                </div>
+                                <div class="check-icon w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center opacity-0 scale-75 transition shrink-0">
+                                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                </div>
+                            </div>
+                        </label>
+                    `).join('')
+                    : `<div class="col-span-full text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">此職位目前沒有被提名的候選人</div>`;
+
+                const pickerHtml = isRosterMode() && nominees.length
+                    ? `<select name="vote_${pos.id}" onchange="updateBallotCount()" aria-label="${escapeHtml(pos.name)}" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white font-bold">
+                        <option value="">請選擇 1 位同學</option>
+                        ${[...nominees].sort((a, b) => a.seat - b.seat).map(n => `<option value="${escapeHtml(n.key)}">${n.seat}號 ${escapeHtml(n.name)}</option>`).join('')}
+                    </select>`
+                    : `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">${candidatesHtml}</div>`;
+
+                return `
+                <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-10 h-10 rounded-xl ${c.bg} ${c.text} flex items-center justify-center shrink-0">
+                            <i data-lucide="${pos.icon || 'star'}" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-black text-slate-900">${escapeHtml(pos.name)}</h3>
+                    </div>
+                    ${pickerHtml}
+                </div>`;
+            }).join('');
+
+            updateBallotCount();
+            lucide.createIcons();
+        }
+
+        window.updateBallotCount = function() {
+            const count = appState.positions.filter(pos => document.querySelector(`input[name="vote_${pos.id}"]:checked, select[name="vote_${pos.id}"]`)?.value).length;
+            document.getElementById('ballot-selected-count').textContent = count;
+        };
+
+        function renderResultsView() {
+            const totalStudents = Math.max(1, Number(appState.config.totalStudents) || 35);
+            const votedKeys = Object.keys(appState.votedSeats || {}).map(Number);
+            const votedCount = votedKeys.filter(s => s >= 1 && s <= totalStudents).length;
+            const rate = Math.min(100, Math.round((votedCount / totalStudents) * 100));
+
+            document.getElementById('results-voted-count').textContent = votedCount;
+            document.getElementById('results-total-students').textContent = totalStudents;
+            document.getElementById('results-turnout-rate').textContent = `${rate}%`;
+            document.getElementById('results-turnout-bar').style.width = `${rate}%`;
+
+            const grid = document.getElementById('results-grid');
+            grid.innerHTML = appState.positions.map(pos => {
+                const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
+                const posVotes = appState.votes[pos.id] || {};
+                const nominees = getNomineesArray(pos.id).map(n => ({
+                    ...n,
+                    votes: posVotes[n.key] || 0
+                })).filter(n => !isRosterMode() || n.votes > 0).sort((a, b) => b.votes - a.votes);
+
+                const totalPosVotes = nominees.reduce((sum, n) => sum + n.votes, 0);
+                const maxVotes = nominees.length > 0 ? nominees[0].votes : 0;
+
+                const barsHtml = nominees.length > 0
+                    ? nominees.map((n, idx) => {
+                        const pct = totalPosVotes > 0 ? Math.round((n.votes / totalPosVotes) * 100) : 0;
+                        const isLeader = maxVotes > 0 && n.votes === maxVotes;
+                        return `
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="font-bold text-slate-800 flex items-center gap-1.5">
+                                    ${isLeader ? `<i data-lucide="crown" class="w-4 h-4 text-amber-500 fill-amber-400"></i>` : ''}
+                                    <span>${n.seat}號 ${escapeHtml(n.name)}</span>
+                                </span>
+                                <span class="font-black ${isLeader ? 'text-indigo-600' : 'text-slate-600'}">
+                                    ${n.votes} 票 <span class="text-xs font-medium text-slate-400">(${pct}%)</span>
+                                </span>
+                            </div>
+                            <div class="h-3 w-full bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r ${c.bar} rounded-full bar-transition" style="width: ${pct}%"></div>
+                            </div>
+                        </div>`;
+                    }).join('')
+                    : `<p class="text-xs text-slate-400 italic py-2">${isRosterMode() ? '尚無得票' : '尚無候選人'}</p>`;
+
+                return `
+                <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl ${c.bg} ${c.text} flex items-center justify-center">
+                                <i data-lucide="${pos.icon || 'star'}" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-black text-slate-900">${escapeHtml(pos.name)}</h3>
+                                <p class="text-xs text-slate-400">共 ${totalPosVotes} 票${isStepMode() && appState.config.winners?.[pos.id] ? `・<b class="text-emerald-600">當選：${escapeHtml(appState.nominations[pos.id]?.[appState.config.winners[pos.id]]?.name || '')}</b>` : ''}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="space-y-3.5">${barsHtml}</div>
+                </div>`;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // 教師管理面板：已投票進度與未投票座號清單
+        function renderAdminVotingProgress() {
+            const totalStudents = Math.max(1, Number(appState.config.totalStudents) || 35);
+            const votedSet = new Set(Object.keys(appState.votedSeats || {}).map(Number));
+            const votedCount = [...votedSet].filter(s => s >= 1 && s <= totalStudents).length;
+            const rate = Math.min(100, Math.round((votedCount / totalStudents) * 100));
+
+            const unvotedSeats = [];
+            for (let s = 1; s <= totalStudents; s++) {
+                if (!votedSet.has(s)) unvotedSeats.push(s);
+            }
+
+            const countEl = document.getElementById('admin-voted-count');
+            const totalEl = document.getElementById('admin-total-count');
+            const rateEl = document.getElementById('admin-turnout-rate');
+            const barEl = document.getElementById('admin-turnout-bar');
+            const badgeEl = document.getElementById('admin-unvoted-count-badge');
+            const badgesContainer = document.getElementById('admin-unvoted-badges');
+            const gridEl = document.getElementById('admin-seat-grid');
+
+            if (!countEl || !badgesContainer || !gridEl) return;
+
+            countEl.textContent = votedCount;
+            totalEl.textContent = totalStudents;
+            rateEl.textContent = `${rate}%`;
+            barEl.style.width = `${rate}%`;
+
+            if (unvotedSeats.length === 0) {
+                badgeEl.textContent = '全員完成！';
+                badgeEl.className = 'text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full';
+                badgesContainer.innerHTML = `<span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600"><i data-lucide="check-circle-2" class="w-4 h-4"></i> 太棒了！全班 ${totalStudents} 位同學皆已完成投票。</span>`;
+            } else {
+                badgeEl.textContent = `${unvotedSeats.length} 人未投`;
+                badgeEl.className = 'text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full';
+                badgesContainer.innerHTML = unvotedSeats.map(s => `
+                    <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-black bg-amber-100 text-amber-800 border border-amber-200">${s}號</span>
+                `).join('');
+            }
+
+            let gridHtml = '';
+            for (let s = 1; s <= totalStudents; s++) {
+                const isVoted = votedSet.has(s);
+                gridHtml += `
+                    <div title="${s}號：${isVoted ? '已投票' : '未投票'}" class="h-8 rounded-lg flex items-center justify-center text-xs font-black transition-all ${
+                        isVoted
+                            ? 'bg-emerald-500 text-white shadow-sm'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                    }">${s}</div>
+                `;
+            }
+            gridEl.innerHTML = gridHtml;
+            lucide.createIcons();
+        }
+
+        function renderAdminPositionsList() {
+            const container = document.getElementById('admin-positions-list');
+            if (!container) return;
+
+            container.innerHTML = appState.positions.map(pos => {
+                const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
+                return `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200/80">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-lg ${c.bg} ${c.text} flex items-center justify-center shrink-0">
+                            <i data-lucide="${pos.icon || 'star'}" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-slate-800 truncate">${escapeHtml(pos.name)}</div>
+                            <div class="text-[11px] text-slate-400 truncate">${(pos.sop || []).length} 項職責 SOP</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="openPositionEditor('${pos.id}')" class="p-1.5 rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 transition" title="編輯">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deletePosition('${pos.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition" title="刪除">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==================== 互動邏輯 ====================
+        window.switchTab = function(tabName, animate = true) {
+            appState.activeTab = tabName;
+            ['nomination', 'voting', 'results'].forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    view.classList.remove('hidden');
+                    if (animate) {
+                        view.classList.remove('fade-in');
+                        void view.offsetWidth;
+                        view.classList.add('fade-in');
+                    }
+                    btn.className = 'tab-btn flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold transition-all bg-indigo-600 text-white shadow-md shadow-indigo-200';
+                } else {
+                    view.classList.add('hidden');
+                    btn.className = 'tab-btn flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200';
+                }
+            });
+            if (tabName === 'voting') renderPhaseBanners();
+            if (tabName === 'results') renderResultsView();
+        };
+
+        window.openSopModal = function(posId) {
+            const pos = appState.positions.find(p => p.id === posId);
+            if (!pos) return;
+            const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
+
+            document.getElementById('sop-modal-title').textContent = pos.name;
+            const iconBox = document.getElementById('sop-modal-icon');
+            iconBox.className = `w-12 h-12 rounded-2xl ${c.bg} ${c.text} flex items-center justify-center`;
+            iconBox.innerHTML = `<i data-lucide="${pos.icon || 'star'}" class="w-6 h-6"></i>`;
+
+            document.getElementById('sop-modal-content').innerHTML = (pos.sop || []).map((item, idx) => `
+                <div class="flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-600 text-xs font-black flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+                    <span>${escapeHtml(item)}</span>
+                </div>
+            `).join('');
+            openModal('sop-modal');
+            lucide.createIcons();
+        };
+
+        window.openNominateModal = function(posId) {
+            if (appState.config.phase !== 'nomination') {
+                showToast('目前非提名階段，無法新增提名', 'warning');
+                return;
+            }
+            const pos = appState.positions.find(p => p.id === posId);
+            if (!pos) return;
+            document.getElementById('nominate-position-id').value = pos.id;
+            document.getElementById('nominate-position-name').textContent = pos.name;
+            document.getElementById('self-nominate-check').checked = false;
+            document.getElementById('nominee-seat').value = '';
+            document.getElementById('nominee-name').value = '';
+            document.getElementById('nominee-reason').value = '';
+            document.getElementById('nominator-seat').value = '';
+            const hint = document.getElementById('nominate-limit-hint');
+            const full = isPositionFull(pos.id);
+            hint.classList.toggle('hidden', !full);
+            hint.textContent = full
+                ? `候選人已達上限 ${getMaxCandidates()} 位，只能附議（請輸入名單中的座號）：${getNomineesArray(pos.id).map(n => `${n.seat}號 ${n.name}`).join('、')}`
+                : '';
+            openModal('nominate-modal');
+        };
+
+        window.handleSubmitNomination = async function(e) {
+            e.preventDefault();
+            const positionId = document.getElementById('nominate-position-id').value;
+            const seat = Number(document.getElementById('nominee-seat').value);
+            const name = document.getElementById('nominee-name').value.trim();
+            const reason = document.getElementById('nominee-reason').value.trim();
+            const isSelf = document.getElementById('self-nominate-check').checked;
+            const nominator = Number(document.getElementById('nominator-seat').value);
+            if (!seat || !name || !nominator) return;
+            const total = Number(appState.config.totalStudents) || 35;
+            if (![seat, nominator].every(n => Number.isInteger(n) && n >= 1 && n <= total)) {
+                showToast(`座號請輸入 1 到 ${total} 之間的整數`, 'warning');
+                return;
+            }
+            if (isSelf && nominator !== seat) {
+                showToast('自薦時，兩個座號要填一樣（都是你自己）', 'warning');
+                return;
+            }
+            const selfNom = nominator === seat;
+            const byKey = `s${nominator}`; // 加前綴，避免 Firebase 把數字鍵轉成陣列
+
+            const btn = document.getElementById('submit-nominate-btn');
+            if (btn.disabled) return;
+            btn.disabled = true;
+            try {
+
+            // 送出前先抓最新名單，避免別人剛佔走名額
+            if (!isOfflineMode) await fetchCloudState(false);
+            if (appState.config.phase !== 'nomination') {
+                closeModal('nominate-modal');
+                showToast('提名階段已結束', 'warning');
+                return;
+            }
+
+            // 同一座號視為同一位候選人（避免本名、綽號各佔一個名額）
+            const same = getNomineesArray(positionId).find(n => Number(n.seat) === seat);
+            if (!same && isPositionFull(positionId)) {
+                showToast(`此幹部候選人已達上限 ${getMaxCandidates()} 位，只能附議名單中的同學`, 'warning');
+                return;
+            }
+            if (same?.by?.[byKey]) {
+                showToast(`${nominator} 號已經提名過這位同學了`, 'warning');
+                return;
+            }
+            const perMax = getMaxPerNominator();
+            const used = getNomineesArray(positionId).filter(n => n.by?.[byKey] && Number(n.seat) !== nominator).length;
+            if (!selfNom && perMax > 0 && used >= perMax) {
+                showToast(`${nominator} 號在這個職位已提名 ${used} 位（上限 ${perMax} 位）`, 'warning');
+                return;
+            }
+            const safeKey = same ? same.key : `${seat}_${name}`.replace(/[.#$/[\]]/g, '');
+            const finalName = same ? same.name : name;
+            const finalReason = selfNom ? `[自薦] ${reason}`.trim() : reason;
+
+            if (!appState.nominations[positionId]) appState.nominations[positionId] = {};
+            const existing = appState.nominations[positionId][safeKey];
+            const updated = existing
+                ? {
+                    seat,
+                    name: finalName,
+                    count: (existing.count || 1) + 1,
+                    by: { ...(existing.by || {}), [byKey]: true },
+                    reasons: [...(existing.reasons || []), ...(finalReason ? [finalReason] : [])].slice(-10)
+                  }
+                : {
+                    seat,
+                    name: finalName,
+                    count: 1,
+                    by: { [byKey]: true },
+                    reasons: finalReason ? [finalReason] : []
+                  };
+
+            appState.nominations[positionId][safeKey] = updated;
+            await writeToCloud(`nominations/${positionId}/${safeKey}`, updated, 'PUT');
+            renderNominationGrid();
+            closeModal('nominate-modal');
+            showToast(`已成功提名 ${seat} 號 ${finalName}！`, 'success');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        window.handleVerifySeat = function(e) {
+            e.preventDefault();
+            const seat = Number(document.getElementById('voter-seat-input').value);
+            if (!seat || seat < 1 || seat > appState.config.totalStudents) {
+                showToast(`請輸入 1 到 ${appState.config.totalStudents} 之間的有效座號`, 'warning');
+                return;
+            }
+            if (appState.votedSeats && appState.votedSeats[seat]) {
+                showToast(`${seat} 號同學已經完成投票囉，不可重複投票！`, 'error');
+                return;
+            }
+
+            appState.currentVoterSeat = seat;
+            document.getElementById('current-voter-seat').textContent = seat;
+            document.getElementById('voting-auth-card').classList.add('hidden');
+            document.getElementById('voting-ballot-container').classList.remove('hidden');
+            renderBallotForm();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.cancelVoting = function() {
+            appState.currentVoterSeat = null;
+            document.getElementById('voting-ballot-container').classList.add('hidden');
+            document.getElementById('voting-auth-card').classList.remove('hidden');
+        };
+
+        window.handleSubmitBallot = async function(e) {
+            e.preventDefault();
+            if (!appState.currentVoterSeat) return;
+            if (!isOfflineMode) await fetchCloudState(false); // 確認本輪仍開放
+            const seat = appState.currentVoterSeat;
+            if (!seat || appState.config.phase !== 'voting') {
+                showToast('這一輪投票已結束或更換', 'warning');
+                return;
+            }
+            if (appState.votedSeats[seat]) {
+                showToast(`${seat} 號已經投過了`, 'error');
+                return;
+            }
+
+            const selections = {};
+            appState.positions.forEach(pos => {
+                const checked = document.querySelector(`input[name="vote_${pos.id}"]:checked, select[name="vote_${pos.id}"]`);
+                if (checked?.value) selections[pos.id] = checked.value;
+            });
+
+            if (Object.keys(selections).length === 0) {
+                showToast('請至少圈選一個職位再送出選票！', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('submit-ballot-btn');
+            btn.disabled = true;
+            btn.innerHTML = `<span>正在安全送出...</span>`;
+
+            try {
+                // 先更新本機狀態與遠端「已投票座號」
+                appState.votedSeats[seat] = Date.now();
+                await writeToCloud(`votedSeats/${seat}`, appState.votedSeats[seat], 'PUT');
+
+                // 分離累加各職位票數（匿名保護）
+                for (const [posId, candKey] of Object.entries(selections)) {
+                    if (!appState.votes[posId]) appState.votes[posId] = {};
+                    appState.votes[posId][candKey] = (appState.votes[posId][candKey] || 0) + 1;
+                    // 由資料庫端累加，避免同時送出時互相覆蓋
+                    await writeToCloud(`votes/${posId}/${candKey}`, { '.sv': { increment: 1 } }, 'PUT');
+                }
+
+                document.getElementById('receipt-seat').textContent = `${seat} 號`;
+                document.getElementById('receipt-time').textContent = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+                document.getElementById('receipt-code').textContent = `VOTE-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+
+                appState.currentVoterSeat = null;
+                document.getElementById('voting-ballot-container').classList.add('hidden');
+                document.getElementById('voting-success-card').classList.remove('hidden');
+                renderAll();
+                showToast('選票已安全匿名送出！', 'success');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="send" class="w-5 h-5"></i><span>確認送出選票</span>`;
+                lucide.createIcons();
+            }
+        };
+
+        // ==================== 教師管理功能 ====================
+        window.openAdminModal = function() {
+            openModal('admin-modal');
+            if (appState.isAdminAuthenticated) {
+                document.getElementById('admin-login-view').classList.add('hidden');
+                document.getElementById('admin-panel-view').classList.remove('hidden');
+                renderHeader();
+                renderAdminVotingProgress();
+                renderAdminPositionsList();
+            }
+        };
+
+        window.handleAdminLogin = function(e) {
+            e.preventDefault();
+            if (document.getElementById('admin-password-input').value === '1234') {
+                appState.isAdminAuthenticated = true;
+                document.getElementById('admin-login-view').classList.add('hidden');
+                document.getElementById('admin-panel-view').classList.remove('hidden');
+                renderHeader();
+                renderAdminVotingProgress();
+                renderAdminPositionsList();
+                showToast('歡迎回來，老師！', 'success');
+            } else {
+                showToast('密碼錯誤', 'error');
+            }
+        };
+
+        window.setElectionPhase = async function(phase, skipCheck = false) {
+            if (phase === 'voting' && !skipCheck) {
+                if (!isOfflineMode) await fetchCloudState(false); // 先抓最新提名名單
+                const empty = appState.positions.filter(p => getNomineesArray(p.id).length === 0).map(p => p.name);
+                if (empty.length) {
+                    document.getElementById('confirm-title').textContent = `還有 ${empty.length} 個職位沒有候選人`;
+                    document.getElementById('confirm-desc').textContent = `缺額：${empty.join('、')}。開始投票後就無法再提名，這些職位也不會選出人選。`;
+                    const ok = document.getElementById('confirm-ok-btn');
+                    const cancel = document.getElementById('confirm-cancel-btn');
+                    ok.textContent = '仍要開始投票';
+                    ok.onclick = async () => {
+                        closeModal('confirm-modal');
+                        await setElectionPhase('voting', true);
+                    };
+                    cancel.textContent = '回去補提名';
+                    cancel.onclick = async () => {
+                        closeModal('confirm-modal');
+                        closeModal('admin-modal');
+                        if (appState.config.phase !== 'nomination') await setElectionPhase('nomination');
+                        switchTab('nomination');
+                    };
+                    openModal('confirm-modal');
+                    return;
+                }
+            }
+            appState.config.phase = phase;
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            const labels = { nomination: '提名階段', voting: '投票階段', results: '即時開票' };
+            showToast(`已切換至【${labels[phase]}】`, 'success');
+            if (phase === 'results') switchTab('results');
+        };
+
+        window.saveClassSettings = async function() {
+            const className = document.getElementById('admin-class-name').value.trim();
+            const totalStudents = Math.max(1, Number(document.getElementById('admin-total-students').value) || 35);
+            if (!className) return;
+
+            appState.config.className = className;
+            appState.config.totalStudents = totalStudents;
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            showToast('班級設定已更新並同步！', 'success');
+        };
+
+        window.saveMaxCandidates = async function() {
+            const input = document.getElementById('admin-max-candidates');
+            const max = Math.max(0, Math.floor(Number(input.value) || 0));
+            input.value = max;
+            appState.config.maxCandidates = max;
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            const over = max > 0 ? appState.positions.filter(p => getNomineesArray(p.id).length > max).map(p => p.name) : [];
+            if (over.length) {
+                showToast(`上限設為 ${max} 位；${over.join('、')}已超過，原名單保留、不再新增`, 'warning');
+            } else {
+                showToast(max > 0 ? `每個幹部最多 ${max} 位候選人` : '候選人數不限', 'success');
+            }
+        };
+
+        window.saveMaxPerNominator = async function() {
+            const input = document.getElementById('admin-max-per-nominator');
+            const max = Math.max(0, Math.floor(Number(input.value) || 0));
+            input.value = max;
+            appState.config.maxPerNominator = max;
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            showToast(max > 0 ? `每人每個職位最多提名 ${max} 位` : '每人提名人數不限', 'success');
+        };
+
+        function renderCandidateSettings() {
+            document.getElementById('admin-candidate-mode').value = appState.config.candidateMode || 'nominate';
+            const box = document.getElementById('admin-roster');
+            if (document.activeElement !== box && !box.dataset.dirty) {
+                box.value = (appState.config.roster || []).map(r => `${r.seat} ${r.name}`).join('\n');
+            }
+            box.oninput = () => { box.dataset.dirty = '1'; };
+        }
+
+        async function hasBallots() {
+            if (!isOfflineMode) await fetchCloudState(false);
+            return Object.keys(appState.votes).length > 0 || Object.keys(appState.votedSeats).length > 0;
+        }
+
+        async function saveCandidateConfig(changes, msg) {
+            Object.assign(appState.config, changes, { currentPos: '', winners: {}, runoff: null, roundId: Date.now() });
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            showToast(msg, 'success');
+        }
+
+        window.saveRoster = async function() {
+            const box = document.getElementById('admin-roster');
+            const roster = [], seen = new Set();
+            for (const line of box.value.split('\n').map(l => l.trim()).filter(Boolean)) {
+                const m = line.match(/^(\d+)[\s,，、.．:：]*(\S.*)$/);
+                const seat = m ? Number(m[1]) : 0;
+                if (seat < 1 || seat > 60 || seen.has(seat)) return showToast(`名單這一行有問題：${line}`, 'error');
+                seen.add(seat);
+                roster.push({ seat, name: m[2].trim() });
+            }
+            if (!roster.length) return showToast('請先貼上名單', 'warning');
+            if (await hasBallots()) return showToast('已經有投票紀錄，請先「僅清空選票」再修改名單', 'warning');
+            roster.sort((a, b) => a.seat - b.seat);
+            delete box.dataset.dirty;
+            await saveCandidateConfig({ roster, totalStudents: roster[roster.length - 1].seat }, `已儲存 ${roster.length} 位同學`);
+        };
+
+        window.setCandidateMode = async function(mode) {
+            if (await hasBallots()) {
+                showToast('已經有投票紀錄，請先「僅清空選票」再切換', 'warning');
+                return renderCandidateSettings();
+            }
+            if (mode === 'roster' && !(appState.config.roster || []).length) {
+                showToast('請先貼上名單並儲存', 'warning');
+                return renderCandidateSettings();
+            }
+            await saveCandidateConfig({ candidateMode: mode }, '已切換候選人來源');
+        };
+
+        window.setVotingMode = async function(mode) {
+            if (!isOfflineMode) await fetchCloudState(false);
+            if (Object.keys(appState.votes).length || Object.keys(appState.votedSeats).length) {
+                showToast('已經有投票紀錄，請先「僅清空選票」再切換方式', 'warning');
+                renderRoundPanel();
+                return;
+            }
+            Object.assign(appState.config, { votingMode: mode, currentPos: '', winners: {}, runoff: null, roundId: Date.now() });
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+        };
+
+        window.openRound = async function(confirmed = false) {
+            const posId = document.getElementById('admin-round-pos').value;
+            if (!isOfflineMode) await fetchCloudState(false);
+            if (appState.config.currentPos) return showToast('請先結束目前這一輪', 'warning');
+            if (!getBallotNominees(posId).length) return showToast('這個職位沒有可投的候選人，請先補提名', 'warning');
+            if (!confirmed && appState.votes[posId]) {
+                document.getElementById('confirm-title').textContent = '重新投這個職位？';
+                document.getElementById('confirm-desc').textContent = '這個職位原有的票數和當選結果會清除。';
+                document.getElementById('confirm-ok-btn').onclick = () => { closeModal('confirm-modal'); openRound(true); };
+                return openModal('confirm-modal');
+            }
+            delete appState.votes[posId];
+            delete appState.config.winners?.[posId];
+            appState.votedSeats = {};
+            if (appState.config.runoff?.posId !== posId) appState.config.runoff = null;
+            await writeToCloud(`votes/${posId}`, null, 'PUT');
+            await writeToCloud('votedSeats', {}, 'PUT');
+            Object.assign(appState.config, { phase: 'voting', currentPos: posId, roundId: Date.now() });
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            showToast('本輪投票已開放', 'success');
+        };
+
+        window.closeRound = async function() {
+            if (!isOfflineMode) await fetchCloudState(false);
+            const posId = appState.config.currentPos;
+            if (!posId) return showToast('目前沒有開放中的輪次', 'warning');
+            const votes = appState.votes[posId] || {};
+            const top = Math.max(0, ...Object.values(votes));
+            if (!top) return showToast('這一輪還沒有任何票', 'warning');
+            const leaders = Object.keys(votes).filter(k => votes[k] === top);
+            const nameOf = k => appState.nominations[posId]?.[k]?.name || k;
+            appState.config.currentPos = '';
+            if (leaders.length > 1) {
+                appState.config.runoff = { posId, keys: leaders };
+            } else {
+                appState.config.runoff = null;
+                appState.config.winners = { ...(appState.config.winners || {}), [posId]: leaders[0] };
+            }
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            showToast(leaders.length > 1
+                ? `平手：${leaders.map(nameOf).join('、')}。再開放同一職位即可決選`
+                : `當選：${nameOf(leaders[0])}（${top} 票）`, leaders.length > 1 ? 'warning' : 'success');
+        };
+
+        window.openPositionEditor = function(posId) {
+            const isEdit = Boolean(posId);
+            document.getElementById('pos-editor-title').textContent = isEdit ? '編輯幹部' : '新增幹部';
+            document.getElementById('edit-pos-id').value = posId || '';
+
+            if (isEdit) {
+                const pos = appState.positions.find(p => p.id === posId);
+                if (!pos) return;
+                document.getElementById('edit-pos-name').value = pos.name;
+                document.getElementById('edit-pos-icon').value = pos.icon || 'star';
+                document.getElementById('edit-pos-color').value = pos.color || 'indigo';
+                document.getElementById('edit-pos-sop').value = (pos.sop || []).join('\n');
+            } else {
+                document.getElementById('edit-pos-name').value = '';
+                document.getElementById('edit-pos-icon').value = 'star';
+                document.getElementById('edit-pos-color').value = 'teal';
+                document.getElementById('edit-pos-sop').value = '';
+            }
+            openModal('position-editor-modal');
+        };
+
+        window.handleSavePosition = async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-pos-id').value || `pos_${Date.now()}`;
+            const name = document.getElementById('edit-pos-name').value.trim();
+            const icon = document.getElementById('edit-pos-icon').value;
+            const color = document.getElementById('edit-pos-color').value;
+            const sop = document.getElementById('edit-pos-sop').value.split('\n').map(s => s.trim()).filter(Boolean);
+
+            const idx = appState.positions.findIndex(p => p.id === id);
+            if (idx >= 0) {
+                appState.positions[idx] = { id, name, icon, color, sop };
+            } else {
+                appState.positions.push({ id, name, icon, color, sop });
+            }
+
+            await writeToCloud('positions', appState.positions, 'PUT');
+            renderAll();
+            closeModal('position-editor-modal');
+            showToast(`已儲存幹部「${name}」！`, 'success');
+        };
+
+        window.deletePosition = function(posId) {
+            const pos = appState.positions.find(p => p.id === posId);
+            if (!pos) return;
+            document.getElementById('confirm-title').textContent = `確定刪除「${pos.name}」嗎？`;
+            document.getElementById('confirm-desc').textContent = '刪除後學生端將不再顯示此幹部職位。';
+            document.getElementById('confirm-ok-btn').onclick = async () => {
+                appState.positions = appState.positions.filter(p => p.id !== posId);
+                await writeToCloud('positions', appState.positions, 'PUT');
+                renderAll();
+                closeModal('confirm-modal');
+                showToast(`已刪除「${pos.name}」`, 'success');
+            };
+            openModal('confirm-modal');
+        };
+
+        window.copyUnvotedReminder = function() {
+            const totalStudents = Math.max(1, Number(appState.config.totalStudents) || 35);
+            const votedSet = new Set(Object.keys(appState.votedSeats || {}).map(Number));
+            const unvotedSeats = [];
+            for (let s = 1; s <= totalStudents; s++) {
+                if (!votedSet.has(s)) unvotedSeats.push(s);
+            }
+            if (unvotedSeats.length === 0) {
+                showToast('全班同學都已經完成投票囉！', 'success');
+                return;
+            }
+            const text = `尚未投票的座號：${unvotedSeats.join('、')} 號，請盡快完成投票！`;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('已複製未投票提醒訊息，可直接貼到班群！', 'success');
+            } catch (_) {
+                showToast('複製失敗，請手動選取座號清單', 'error');
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        };
+
+        window.exportResultsCSV = function() {
+            let csv = '\uFEFF職位,座號,姓名,提名次數,正式得票數\n';
+            appState.positions.forEach(pos => {
+                const nominees = getNomineesArray(pos.id);
+                const posVotes = appState.votes[pos.id] || {};
+                nominees.forEach(n => {
+                    csv += `"${pos.name}",${n.seat},"${n.name}",${n.count || 1},${posVotes[n.key] || 0}\n`;
+                });
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${appState.config.className}_選舉結果.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('已匯出 CSV 選舉報表！', 'success');
+        };
+
+        // ==================== 幹部名單 PDF ====================
+        function getOfficer(posId) {
+            const votes = appState.votes[posId] || {};
+            const noms = appState.nominations[posId] || {};
+            let keys;
+            if (isStepMode()) {
+                const k = appState.config.winners?.[posId];
+                keys = k ? [k] : [];
+            } else {
+                const top = Math.max(0, ...Object.values(votes));
+                keys = top ? Object.keys(votes).filter(k => votes[k] === top) : [];
+            }
+            const list = keys.filter(k => noms[k]).map(k => ({ ...noms[k], votes: votes[k] || 0 }));
+            if (!list.length) return { text: '尚未選出', done: false };
+            const names = list.map(n => `${n.seat}號 ${n.name}（${n.votes} 票）`).join('、');
+            return list.length > 1 ? { text: `平手待決選：${names}`, done: false } : { text: names, done: true, seat: list[0].seat };
+        }
+
+        window.exportOfficersPDF = async function() {
+            if (!window.jspdf) return showToast('PDF 元件載入失敗，請檢查網路後重新整理', 'error');
+            if (!isOfflineMode) await fetchCloudState(false);
+            if (!isStepMode() && appState.config.phase !== 'results') return showToast('請先切換到開票階段，再匯出名單', 'warning');
+            if (document.fonts) await document.fonts.ready;
+
+            const W = 1240, H = 1754, M = 90, FONT = '"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif';
+            const pages = [];
+            let ctx, y;
+            const setFont = (size, weight = 400, color = '#0f172a') => { ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; };
+            const newPage = () => {
+                const c = document.createElement('canvas');
+                c.width = W; c.height = H;
+                ctx = c.getContext('2d');
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+                ctx.textBaseline = 'top';
+                pages.push(c);
+                y = M;
+            };
+            const wrap = (text, width) => {
+                const lines = [''];
+                for (const ch of String(text)) {
+                    const last = lines.length - 1;
+                    if (lines[last] && ctx.measureText(lines[last] + ch).width > width) lines.push(ch);
+                    else lines[last] += ch;
+                }
+                return lines;
+            };
+            const write = (text, x, size, weight, color) => {
+                setFont(size, weight, color);
+                wrap(text, W - M - x).forEach(line => {
+                    if (y + size * 1.5 > H - M) { newPage(); setFont(size, weight, color); }
+                    ctx.fillText(line, x, y);
+                    y += size * 1.5;
+                });
+            };
+
+            newPage();
+            write(appState.config.className, M, 46, 900, '#0f172a');
+            write(`幹部當選名單　匯出日期：${new Date().toLocaleDateString('zh-TW')}`, M, 24, 400, '#475569');
+            y += 24;
+
+            let missing = 0;
+            const seats = {};
+            appState.positions.forEach(pos => {
+                const officer = getOfficer(pos.id);
+                if (!officer.done) missing++;
+                else (seats[officer.seat] = seats[officer.seat] || []).push(pos.name);
+                const sop = pos.sop || [];
+                // 同一位幹部的資料盡量不跨頁
+                if (y + 130 + sop.length * 33 > H - M) newPage();
+                ctx.fillStyle = '#cbd5e1'; ctx.fillRect(M, y, W - M * 2, 2);
+                y += 18;
+                write(`${pos.name}：${officer.text}`, M, 30, 700, officer.done ? '#0f172a' : '#be123c');
+                sop.forEach((item, i) => write(`${i + 1}. ${item}`, M + 30, 22, 400, '#475569'));
+                y += 14;
+            });
+            Object.entries(seats).filter(([, p]) => p.length > 1).forEach(([seat, p]) => {
+                write(`注意：${seat}號同時當選 ${p.join('、')}`, M, 24, 700, '#be123c');
+            });
+
+            const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+            pages.forEach((c, i) => {
+                if (i) doc.addPage();
+                doc.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+            });
+            doc.save(`${appState.config.className}_幹部名單.pdf`);
+            showToast(missing ? `已匯出，但有 ${missing} 個職位尚未選出` : '已匯出幹部名單 PDF', missing ? 'warning' : 'success');
+        };
+
+        window.confirmResetAction = function(type) {
+            document.getElementById('confirm-title').textContent = type === 'votes' ? '確定要清空所有選票嗎？' : '確定要全部重置嗎？';
+            document.getElementById('confirm-desc').textContent = type === 'votes'
+                ? '將會重置所有得票數與已投票座號，但保留候選人提名名單。'
+                : '將會刪除所有提名名單、選票與已投票紀錄，並恢復預設幹部。';
+            document.getElementById('confirm-ok-btn').onclick = async () => {
+                closeModal('confirm-modal');
+                appState.votes = {};
+                appState.votedSeats = {};
+                Object.assign(appState.config, { currentPos: '', winners: {}, runoff: null, roundId: Date.now() });
+                if (type === 'all') {
+                    appState.nominations = {};
+                    appState.positions = JSON.parse(JSON.stringify(DEFAULT_POSITIONS));
+                    await writeToCloud('', {
+                        config: appState.config,
+                        positions: appState.positions,
+                        nominations: {},
+                        votes: {},
+                        votedSeats: {}
+                    }, 'PUT');
+                } else {
+                    await writeToCloud('votes', {}, 'PUT');
+                    await writeToCloud('votedSeats', {}, 'PUT');
+                    await writeToCloud('config', appState.config, 'PUT');
+                }
+                renderAll();
+                showToast(type === 'votes' ? '已清空所有選票與投票紀錄' : '已全部重置完成！', 'success');
+            };
+            openModal('confirm-modal');
+        };
+
+        // ==================== 工具函式 ====================
+        window.openModal = (id) => {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        };
+        window.closeModal = (id) => {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+            if (id === 'confirm-modal') {
+                // 還原按鈕，供刪除與重置的確認框使用
+                document.getElementById('confirm-ok-btn').textContent = '確定執行';
+                const cancel = document.getElementById('confirm-cancel-btn');
+                cancel.textContent = '取消';
+                cancel.onclick = () => closeModal('confirm-modal');
+            }
+        };
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-teal-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `px-4 py-3 rounded-2xl shadow-lg text-sm font-bold flex items-center gap-2 pointer-events-auto fade-in ${colors[type]}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateX(20px)';
+                el.style.transition = 'all 0.3s ease';
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
