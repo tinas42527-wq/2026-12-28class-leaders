@@ -311,6 +311,9 @@
         body header nav{display:flex;gap:8px;padding-bottom:10px}
         body header nav .tab-btn{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px}
         body #phase-stepper{display:flex;align-items:center;gap:6px;padding-bottom:10px}
+        @media(max-width:640px){body #phase-stepper{gap:3px}body .phase-step{font-size:11.5px;padding:4px 2px}body.two-mode #phase-stepper{display:flex!important}}
+        body .nominee-chip{display:inline-flex;align-items:center;gap:6px;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.8);font-size:12px;font-weight:800;white-space:nowrap}
+        body #phase-badge{white-space:nowrap}
         body #phase-stepper .phase-step{flex:1;min-width:0}
         body main{max-width:80rem;margin-inline:auto;box-sizing:border-box}
         body #view-results>div:first-child>div.relative{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:nowrap}
@@ -404,7 +407,7 @@
             <nav class="flex gap-2 pb-3 overflow-x-auto no-scrollbar" aria-label="主要功能分頁">
                 <button onclick="switchTab('nomination')" id="tab-nomination" class="tab-btn flex-1 min-w-0 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold transition-all bg-indigo-600 text-white shadow-md shadow-indigo-200">
                     <i data-lucide="user-plus" class="w-4 h-4"></i>
-                    <span>幹部提名</span>
+                    <span id="tab-nomination-label">幹部提名</span>
                 </button>
                 <button onclick="switchTab('voting')" id="tab-voting" class="tab-btn flex-1 min-w-0 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold transition-all bg-slate-100 text-slate-600 hover:bg-slate-200">
                     <i data-lucide="check-square" class="w-4 h-4"></i>
@@ -418,6 +421,8 @@
             <!-- 階段流程：提名→投票→開票（點了看該分頁；切換開放階段在教師管理） -->
             <div id="phase-stepper" class="flex items-center gap-1.5 pb-3" aria-label="選舉流程">
                 <button onclick="switchTab('nomination')" id="step-nomination" class="phase-step flex-1">① 先提名</button>
+                <span id="step-arrow-nominees" class="hidden text-slate-400 font-black">→</span>
+                <button onclick="switchTab('nomination')" id="step-nominees" class="phase-step flex-1 hidden">② 被提名</button>
                 <span class="text-slate-400 font-black">→</span>
                 <button onclick="switchTab('voting')" id="step-voting" class="phase-step flex-1">② 再投票</button>
                 <span class="text-slate-400 font-black">→</span>
@@ -454,15 +459,15 @@
                 <div class="absolute right-0 top-0 -mt-8 -mr-8 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
                 <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <span class="inline-block px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-bold mb-3">第一階段：公開提名與自薦</span>
-                        <h2 class="text-2xl sm:text-3xl font-black tracking-tight mb-2">推薦你心目中的神隊友！</h2>
-                        <p class="text-indigo-50 text-sm sm:text-base max-w-2xl">
+                        <span id="nomination-hero-badge" class="inline-block px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-bold mb-3">第一階段：公開提名與自薦</span>
+                        <h2 id="nomination-hero-title" class="text-2xl sm:text-3xl font-black tracking-tight mb-2">推薦你心目中的神隊友！</h2>
+                        <p id="nomination-hero-desc" class="text-indigo-50 text-sm sm:text-base max-w-2xl">
                             點選各幹部卡片上的「職責 SOP」了解工作內容，也可以直接點擊「提名 / 自薦」推薦適合的同學。
                         </p>
                     </div>
                     <div class="bg-white/15 backdrop-blur-md rounded-2xl p-4 text-center shrink-0 border border-white/20">
                         <div class="text-3xl font-black" id="total-nominations-count">0</div>
-                        <div class="text-xs font-medium text-indigo-100 mt-0.5">目前累積提名人次</div>
+                        <div id="nomination-count-label" class="text-xs font-medium text-indigo-100 mt-0.5">目前累積提名人次</div>
                     </div>
                 </div>
             </div>
@@ -481,8 +486,8 @@
                 <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
                     <i data-lucide="lock" class="w-8 h-8"></i>
                 </div>
-                <h2 class="text-2xl font-black text-slate-800 mb-2">目前尚未開放投票</h2>
-                <p class="text-slate-500 text-sm sm:text-base mb-6">
+                <h2 id="voting-closed-title" class="text-2xl font-black text-slate-800 mb-2">目前尚未開放投票</h2>
+                <p id="voting-closed-desc" class="text-slate-500 text-sm sm:text-base mb-6">
                     請等待老師在「教師管理」面板將選舉切換至【投票階段】，即可開始進行匿名投票。
                 </p>
                 <button onclick="switchTab('nomination')" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 transition">
@@ -812,7 +817,8 @@
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                     <label for="admin-vote-mode" class="block text-sm font-bold text-slate-800">投票方式</label>
                     <select id="admin-vote-mode" onchange="setVotingMode(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold">
-                        <option value="all">一次投完所有職位（依得票率分配，一人一幹部）</option>
+                        <option value="all">單輪：一次投完所有職位（依得票率分配，一人一幹部）</option>
+                        <option value="two">兩輪投票：第一輪全班候選人 → 被提名 → 第二輪正式投票</option>
                         <option value="step">逐職位投票（當選者不再列入後面的選票）</option>
                     </select>
                     <div id="admin-round-panel" class="hidden space-y-2">
@@ -822,6 +828,23 @@
                             <button onclick="closeRound()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">結束本輪並公布當選</button>
                         </div>
                         <p id="admin-round-status" class="text-xs font-bold text-slate-500"></p>
+                    </div>
+                    <div id="admin-two-panel" class="hidden space-y-3 p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+                        <p class="text-xs font-bold text-indigo-900">兩輪都是一張票選完所有職位。第一輪全班都是候選人；結束第一輪後，每個職位前幾名（同票並列入圍）成為被提名人，第二輪只投被提名人。</p>
+                        <label class="flex items-center gap-2 text-xs font-bold text-slate-700">每職位入圍人數
+                            <select id="admin-two-topn" onchange="setTwoTopN(this.value)" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold">
+                                <option value="3">前 3 名</option>
+                                <option value="4">前 4 名</option>
+                                <option value="5">前 5 名</option>
+                            </select>
+                            <span class="text-slate-500">同票並列入圍</span>
+                        </label>
+                        <p id="admin-two-status" class="text-xs font-bold text-indigo-800"></p>
+                        <div class="flex gap-2 flex-wrap">
+                            <button id="admin-two-finish-first-btn" onclick="finishFirstRound()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">結束第一輪，產生被提名人</button>
+                            <button id="admin-two-open-second-btn" onclick="openSecondRound()" class="hidden px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-bold">開放第二輪投票</button>
+                            <button id="admin-two-finish-second-btn" onclick="finishSecondRound()" class="hidden px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">結束第二輪並開票</button>
+                        </div>
                     </div>
                     <div id="admin-tie-panel" class="hidden space-y-2 p-3 rounded-xl bg-amber-50 border border-amber-200">
                         <p id="admin-tie-status" class="text-xs font-bold text-amber-800"></p>
@@ -1148,7 +1171,7 @@
                 if (existing) existing.positions = op.positions; // 保留最初的 base
                 else pendingOps.push(op);
             } else if (op.type === 'ballot') {
-                if (!pendingOps.some(o => o.type === 'ballot' && o.seat === op.seat && Boolean(o.tieRunoff) === Boolean(op.tieRunoff))) pendingOps.push(op);
+                if (!pendingOps.some(o => o.type === 'ballot' && o.seat === op.seat && Boolean(o.tieRunoff) === Boolean(op.tieRunoff) && (o.roundKey || '') === (op.roundKey || ''))) pendingOps.push(op);
             } else {
                 pendingOps.push(op);
             }
@@ -1278,7 +1301,8 @@
                 maxPerNominator: 1, // 每人每職位最多提名幾位（自薦不計），0 = 不限
                 votingMode: 'all',  // 'all' 一次投完；'step' 逐職位
                 liveResults: false, // 即時公布票數（預設關，教師開啟後投票期間也公布①②高票）
-                currentPos: '', roundId: 0, winners: {}, runoff: null, tieRunoff: null
+                currentPos: '', roundId: 0, winners: {}, runoff: null, tieRunoff: null,
+                twoRound: { id: 0, stage: 'first', topN: 4, nominees: null, firstVotes: null, firstVotedCount: 0 }
             },
             positions: JSON.parse(JSON.stringify(DEFAULT_POSITIONS)),
             nominations: {}, // { positionId: { "seat_name": { seat, name, count, reasons: [] } } }
@@ -1561,7 +1585,12 @@
 
             const badge = document.getElementById('phase-badge');
             const phase = appState.config.phase;
-            if (phase === 'nomination') {
+            if (isTwoMode()) {
+                const stage = twoStage();
+                const labels = { first: phase === 'voting' ? '第一輪投票' : '兩輪投票・準備中', nominees: '被提名名單', second: '第二輪投票', done: '即時開票' };
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-700';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>${labels[stage]}`;
+            } else if (phase === 'nomination') {
                 badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700';
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>提名階段`;
             } else if (phase === 'voting') {
@@ -1572,7 +1601,27 @@
                 badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>即時開票`;
             }
 
-            ['nomination','voting','results'].forEach(k=>{const el=document.getElementById('step-'+k); if(el) el.classList.toggle('step-active', k===phase);});
+            const two = isTwoMode();
+            document.body.classList.toggle('two-mode', two);
+            document.getElementById('tab-nomination-label').textContent = two ? '被提名人' : '幹部提名';
+            document.getElementById('step-nominees').classList.toggle('hidden', !two);
+            document.getElementById('step-arrow-nominees').classList.toggle('hidden', !two);
+            document.getElementById('step-nomination').textContent = two ? '① 第一輪' : '① 先提名';
+            document.getElementById('step-voting').textContent = two ? '③ 第二輪' : '② 再投票';
+            document.getElementById('step-results').textContent = two ? '④ 開票' : '③ 開票';
+            if (two) {
+                document.getElementById('step-nomination').onclick = () => switchTab('voting');
+                const activeStep = twoStage() === 'first' ? 'nomination' : twoStage() === 'nominees' ? 'nominees' : twoStage() === 'second' ? 'voting' : 'results';
+                ['nomination','nominees','voting','results'].forEach(k=>{const el=document.getElementById('step-'+k); if(el) el.classList.toggle('step-active', k===activeStep);});
+            } else {
+                document.getElementById('step-nomination').onclick = () => switchTab('nomination');
+                ['nomination','voting','results'].forEach(k=>{const el=document.getElementById('step-'+k); if(el) el.classList.toggle('step-active', k===phase);});
+            }
+            document.getElementById('btn-phase-nomination').textContent = two ? '準備（未開放）' : '提名階段';
+            document.getElementById('btn-phase-voting').textContent = two
+                ? (twoStage() === 'nominees' ? '開放第二輪' : twoStage() === 'second' ? '第二輪投票中' : twoStage() === 'done' ? '投票已結束' : '開放第一輪')
+                : '投票階段';
+            document.getElementById('btn-phase-results').textContent = two ? '結束第二輪並開票' : '即時開票';
             document.querySelectorAll('.phase-toggle').forEach(btn => {
                 btn.className = 'phase-toggle py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition';
             });
@@ -1614,10 +1663,43 @@
         }
 
         const isStepMode = () => appState.config.votingMode === 'step';
+        const isTwoMode = () => appState.config.votingMode === 'two';
+        function twoRound() {
+            const tr = appState.config.twoRound;
+            return (tr && typeof tr === 'object') ? tr : { id: 0, stage: 'first', topN: 4, nominees: null, firstVotes: null, firstVotedCount: 0 };
+        }
+        function twoStage() {
+            const stage = twoRound().stage;
+            return ['first', 'nominees', 'second', 'done'].includes(stage) ? stage : 'first';
+        }
+        function twoTopN() {
+            const n = Math.floor(Number(twoRound().topN) || 4);
+            return [3, 4, 5].includes(n) ? n : 4;
+        }
+        function twoNomineeKeys(posId) {
+            return asArray(twoRound().nominees?.[posId]).map(String);
+        }
+        function freshTwoRound(topN) {
+            return { id: Date.now(), stage: 'first', topN: [3, 4, 5].includes(Number(topN)) ? Number(topN) : 4, nominees: null, firstVotes: null, firstVotedCount: 0 };
+        }
+        // 第一輪入圍：每職位依票數取前 topN 名，門檻同票者並列入圍；0 票不入圍
+        function computeTwoNominees(topN, votes) {
+            const nominees = {};
+            for (const pos of appState.positions) {
+                const ranked = getNomineesArray(pos.id)
+                    .map(n => ({ key: n.key, seat: Number(n.seat) || 0, votes: Number(votes?.[pos.id]?.[n.key]) || 0 }))
+                    .filter(n => n.votes > 0)
+                    .sort((a, b) => b.votes - a.votes || a.seat - b.seat);
+                if (!ranked.length) { nominees[pos.id] = []; continue; }
+                const cutoff = ranked[Math.min(topN, ranked.length) - 1].votes;
+                nominees[pos.id] = ranked.filter(n => n.votes >= cutoff).map(n => n.key);
+            }
+            return nominees;
+        }
         // 票數公布時機：開票階段永遠公布；投票階段只有教師開啟「即時公布」才公布
         const resultsRevealed = () => appState.config.phase === 'results'
             || (appState.config.phase === 'voting' && appState.config.liveResults === true);
-        const roundKey = () => `${appState.config.votingMode}|${appState.config.currentPos}|${appState.config.roundId}|${appState.config.tieRunoff?.id || ''}|${appState.config.tieRunoff?.status || ''}`;
+        const roundKey = () => `${appState.config.votingMode}|${appState.config.currentPos}|${appState.config.roundId}|${appState.config.tieRunoff?.id || ''}|${appState.config.tieRunoff?.status || ''}|${isTwoMode() ? twoRound().id + ':' + twoStage() : ''}`;
         const tieRunoffActive = () => !isStepMode() && appState.config.tieRunoff?.status === 'voting';
         let shownRound = null;
 
@@ -1626,6 +1708,10 @@
             if (tieRunoffActive()) {
                 const tp = (appState.config.tieRunoff.positions || []).find(x => x.posId === posId);
                 return tp ? list.filter(n => tp.keys.includes(n.key)) : [];
+            }
+            if (isTwoMode() && twoStage() !== 'first') {
+                const keys = twoNomineeKeys(posId);
+                return list.filter(n => keys.includes(String(n.key)));
             }
             if (!isStepMode()) return list;
             const won = Object.entries(appState.config.winners || {})
@@ -1650,6 +1736,35 @@
             }
             const cur = appState.positions.find(p => p.id === appState.config.currentPos);
             document.getElementById('admin-round-status').textContent = cur ? `投票中：${cur.name}` : '目前沒有開放中的輪次';
+            renderTwoPanel();
+        }
+
+        function renderTwoPanel() {
+            const panel = document.getElementById('admin-two-panel');
+            if (!panel) return;
+            panel.classList.toggle('hidden', !isTwoMode());
+            if (!isTwoMode()) return;
+            const stage = twoStage();
+            const voted = Object.keys(appState.votedSeats || {}).length;
+            const topSel = document.getElementById('admin-two-topn');
+            topSel.value = String(twoTopN());
+            topSel.disabled = stage !== 'first';
+            const status = document.getElementById('admin-two-status');
+            if (stage === 'first') {
+                status.textContent = appState.config.phase === 'voting'
+                    ? `第一輪投票中（全班都是候選人，一張票選完所有職位）：已投 ${voted} 人。結束後每職位前 ${twoTopN()} 名（同票並列）成為被提名人。`
+                    : '尚未開放第一輪：請在上方切換到「投票階段」開放第一輪（全班都是候選人，一張票選完所有職位）。';
+            } else if (stage === 'nominees') {
+                const total = appState.positions.reduce((sum, pos) => sum + twoNomineeKeys(pos.id).length, 0);
+                status.textContent = `被提名人已產生（第一輪已投 ${twoRound().firstVotedCount || 0} 人，共入圍 ${total} 人次）。確認名單後開放第二輪。`;
+            } else if (stage === 'second') {
+                status.textContent = `第二輪投票中（只投被提名人，一張票選完所有職位）：已投 ${voted} 人。`;
+            } else {
+                status.textContent = '兩輪投票已結束，開票結果已公布。';
+            }
+            document.getElementById('admin-two-finish-first-btn').classList.toggle('hidden', stage !== 'first');
+            document.getElementById('admin-two-open-second-btn').classList.toggle('hidden', stage !== 'nominees');
+            document.getElementById('admin-two-finish-second-btn').classList.toggle('hidden', stage !== 'second');
         }
 
         function renderPhaseBanners() {
@@ -1660,10 +1775,28 @@
                 document.getElementById('voting-success-card').classList.add('hidden');
             }
             shownRound = roundKey();
-            document.getElementById('nomination-closed-banner').classList.toggle('hidden', phase === 'nomination');
+            document.getElementById('nomination-closed-banner').classList.toggle('hidden', phase === 'nomination' || isTwoMode());
 
-            const isVotingOpen = phase === 'voting' && (tieRunoffActive() || !isStepMode() || Boolean(appState.config.currentPos));
+            const isVotingOpen = phase === 'voting' && (tieRunoffActive()
+                || (isTwoMode() ? ['first', 'second'].includes(twoStage()) : !isStepMode() || Boolean(appState.config.currentPos)));
             document.getElementById('voting-closed-banner').classList.toggle('hidden', isVotingOpen);
+            if (!isVotingOpen) {
+                const title = document.getElementById('voting-closed-title');
+                const desc = document.getElementById('voting-closed-desc');
+                if (isTwoMode() && twoStage() === 'nominees') {
+                    title.textContent = '被提名人已產生';
+                    desc.textContent = '第一輪結束，每個職位前幾名成為被提名人。請到「被提名人」分頁看名單，等待老師開放第二輪投票。';
+                } else if (isTwoMode() && twoStage() === 'done') {
+                    title.textContent = '投票已結束';
+                    desc.textContent = '兩輪投票已完成，請到「即時開票」看當選結果。';
+                } else if (isTwoMode()) {
+                    title.textContent = '目前尚未開放投票';
+                    desc.textContent = '請等待老師開放第一輪投票（全班都是候選人，一張票選完所有職位）。';
+                } else {
+                    title.textContent = '目前尚未開放投票';
+                    desc.textContent = '請等待老師在「教師管理」面板將選舉切換至【投票階段】，即可開始進行匿名投票。';
+                }
+            }
             if (!isVotingOpen) {
                 document.getElementById('voting-auth-card').classList.add('hidden');
                 document.getElementById('voting-ballot-container').classList.add('hidden');
@@ -1701,7 +1834,9 @@
             }
             const entries = [];
             appState.positions.forEach((pos, posIdx) => {
-                const nominees = getNomineesArray(pos.id);
+                const nominees = (isTwoMode() && twoStage() !== 'first')
+                    ? getNomineesArray(pos.id).filter(n => twoNomineeKeys(pos.id).includes(String(n.key)))
+                    : getNomineesArray(pos.id);
                 const total = nominees.reduce((sum, n) => sum + (appState.votes[pos.id]?.[n.key] || 0), 0);
                 nominees.forEach(n => {
                     const votes = appState.votes[pos.id]?.[n.key] || 0;
@@ -1740,12 +1875,15 @@
         // 平手偵測（一次投完模式）：分配後該職位最高得票率與票數都相同、無法決定者
         function detectTies() {
             if (isStepMode() || appState.config.phase !== 'results') return [];
+            if (isTwoMode() && twoStage() !== 'done') return [];
             if (appState.config.tieRunoff?.status === 'done') return [];
             const allocation = allocateOfficers();
             const allocatedElsewhere = new Set(Object.entries(allocation).map(([pid, w]) => `${pid}:${w.seat}`));
             const ties = [];
             for (const pos of appState.positions) {
-                const nominees = getNomineesArray(pos.id);
+                const nominees = isTwoMode()
+                    ? getNomineesArray(pos.id).filter(n => twoNomineeKeys(pos.id).includes(String(n.key)))
+                    : getNomineesArray(pos.id);
                 const total = nominees.reduce((sum, n) => sum + (appState.votes[pos.id]?.[n.key] || 0), 0);
                 if (!total) continue;
                 const cands = nominees.map(n => ({ key: n.key, seat: Number(n.seat), name: n.name, votes: appState.votes[pos.id]?.[n.key] || 0 }))
@@ -1760,9 +1898,63 @@
 
         function renderNominationGrid() {
             const grid = document.getElementById('positions-grid');
+            if (isTwoMode()) {
+                const stage = twoStage();
+                document.getElementById('nomination-hero-badge').textContent =
+                    stage === 'first' ? '兩輪投票・第一輪' : stage === 'nominees' ? '兩輪投票・被提名人' : stage === 'second' ? '兩輪投票・第二輪' : '兩輪投票・已開票';
+                document.getElementById('nomination-hero-title').textContent =
+                    stage === 'first' ? '第一輪：全班都是候選人' : '各職位被提名人';
+                document.getElementById('nomination-hero-desc').textContent =
+                    stage === 'first'
+                        ? `不用提名，到投票分頁一張票選完所有職位；每職位前 ${twoTopN()} 名（同票並列入圍）成為被提名人。`
+                        : '以下同學由第一輪票數入圍，第二輪只投被提名人，一張票選完所有職位。';
+                document.getElementById('nomination-count-label').textContent = stage === 'first' ? '入圍人數（每職位）' : '被提名人次';
+                if (stage === 'first') document.getElementById('total-nominations-count').textContent = `前 ${twoTopN()} 名`;
+            } else {
+                document.getElementById('nomination-hero-badge').textContent = '第一階段：公開提名與自薦';
+                document.getElementById('nomination-hero-title').textContent = '推薦你心目中的神隊友！';
+                document.getElementById('nomination-hero-desc').textContent = '點選各幹部卡片上的「職責 SOP」了解工作內容，也可以直接點擊「提名 / 自薦」推薦適合的同學。';
+                document.getElementById('nomination-count-label').textContent = '目前累積提名人次';
+            }
             let totalNoms = 0;
             if (isRosterMode()) {
-                grid.innerHTML = '<div class="col-span-full p-5 rounded-2xl bg-white border border-slate-200 space-y-3"><p class="font-bold text-slate-700">目前候選人來源是「全班都是候選人」，所以不用提名，直接到投票分頁投票。</p><p class="text-sm text-slate-500">想改回先提名再投票：老師點右上「教師管理」→ 候選人來源選「提名制」，再把開放階段切到「提名階段」。</p></div>';
+                if (isTwoMode() && twoStage() !== 'first') {
+                    const firstVotes = twoRound().firstVotes || {};
+                    let totalNominees = 0;
+                    grid.innerHTML = appState.positions.map(pos => {
+                        const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
+                        const keys = twoNomineeKeys(pos.id);
+                        totalNominees += keys.length;
+                        const list = getNomineesArray(pos.id).filter(n => keys.includes(String(n.key)))
+                            .map(n => ({ ...n, firstVotes: Number(firstVotes[pos.id]?.[n.key]) || 0 }))
+                            .sort((a, b) => b.firstVotes - a.firstVotes || Number(a.seat) - Number(b.seat));
+                        const chips = list.length ? list.map(n => `
+                            <span class="nominee-chip ${c.badge}">
+                                <span>${n.seat}號 ${escapeHtml(n.name)}</span>
+                                <span>第一輪 ${n.firstVotes} 票</span>
+                            </span>`).join('')
+                            : '<span class="text-xs text-slate-400 italic">第一輪無人得票，此職位無被提名人</span>';
+                        return `
+                        <article class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm flex flex-col">
+                            <div class="flex items-center gap-3 mb-4">
+                                <div class="w-12 h-12 rounded-2xl ${c.bg} ${c.text} flex items-center justify-center shrink-0"><i data-lucide="${pos.icon || 'star'}" class="w-6 h-6"></i></div>
+                                <div>
+                                    <h3 class="text-xl font-black text-slate-900">${escapeHtml(pos.name)}</h3>
+                                    <p class="text-xs font-medium text-slate-400">被提名人 ${list.length} 位</p>
+                                </div>
+                            </div>
+                            <div class="flex-1 bg-slate-50/80 rounded-2xl p-3.5 border border-slate-100">
+                                <div class="flex flex-wrap gap-1.5">${chips}</div>
+                            </div>
+                        </article>`;
+                    }).join('');
+                    document.getElementById('total-nominations-count').textContent = totalNominees;
+                    safeIcons();
+                    return;
+                }
+                grid.innerHTML = isTwoMode()
+                    ? '<div class="col-span-full p-5 rounded-2xl bg-white border border-slate-200 space-y-3"><p class="font-bold text-slate-700">兩輪投票：第一輪全班都是候選人，不用提名，直接到投票分頁一張票選完所有職位。</p><p class="text-sm text-slate-500">第一輪結束後，每個職位前 ' + twoTopN() + ' 名（同票並列入圍）成為被提名人，第二輪只投被提名人。</p></div>'
+                    : '<div class="col-span-full p-5 rounded-2xl bg-white border border-slate-200 space-y-3"><p class="font-bold text-slate-700">目前候選人來源是「全班都是候選人」，所以不用提名，直接到投票分頁投票。</p><p class="text-sm text-slate-500">想改回先提名再投票：老師點右上「教師管理」→ 候選人來源選「提名制」，再把開放階段切到「提名階段」。</p></div>';
                 document.getElementById('total-nominations-count').textContent = 0;
                 return;
             }
@@ -1831,6 +2023,10 @@
             document.getElementById('ballot-total-count').textContent = ballotPositions.length;
             document.getElementById('ballot-hint').textContent = tieRunoffActive()
                 ? '平手決選：只投平手的職位，候選人限平手者'
+                : isTwoMode()
+                ? (twoStage() === 'first'
+                    ? '第一輪：全班都是候選人，每個職位圈選 1 位，一張票選完所有職位；前幾名成為被提名人'
+                    : '第二輪：只投被提名人，每個職位圈選 1 位，一張票選完所有職位；開票依得票率分配，一人一個幹部')
                 : isStepMode()
                 ? '請圈選 1 位候選人；已當選其他職位的同學不會列入'
                 : '每個職位圈選 1 位；同一位同學可以選多個職位，開票後依得票率分配，一人一個幹部';
@@ -1856,7 +2052,7 @@
                     `).join('')
                     : `<div class="col-span-full text-xs text-slate-400 italic p-3 bg-slate-50 rounded-xl">此職位目前沒有被提名的候選人</div>`;
 
-                const pickerHtml = isRosterMode() && nominees.length
+                const pickerHtml = isRosterMode() && nominees.length && !(isTwoMode() && twoStage() !== 'first')
                     ? `<select name="vote_${pos.id}" onchange="updateBallotCount(this)" aria-label="${escapeHtml(pos.name)}" class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white font-bold">
                         <option value="">請選擇 1 位同學</option>
                         ${[...nominees].sort((a, b) => a.seat - b.seat).map(n => `<option value="${escapeHtml(n.key)}">${n.seat}號 ${escapeHtml(n.name)}</option>`).join('')}
@@ -1981,7 +2177,7 @@
                 if (!isResults) {
                     return `<button type="button" class="wall-cell w${idx % 5}" onclick="scrollToResultCard('${pos.id}')" aria-label="${escapeHtml(pos.name)} ${appState.config.phase === 'voting' ? '票數尚未公布' : '開票後公布'}">
                         ${head}
-                        <div class="wall-locked">🔒 ${appState.config.phase === 'voting' ? '票數尚未公布' : '開票後公布'}<br><span style="font-size:13px;opacity:.85">投票率 ${rate}%</span></div>
+                        <div class="wall-locked">🔒 ${isTwoMode() && twoStage() === 'nominees' ? '被提名人已產生' : appState.config.phase === 'voting' ? '票數尚未公布' : '開票後公布'}<br><span style="font-size:13px;opacity:.85">${isTwoMode() && twoStage() === 'nominees' ? '等待第二輪' : `投票率 ${rate}%`}</span></div>
                     </button>`;
                 }
                 const posVotes = appState.votes[pos.id] || {};
@@ -2055,7 +2251,9 @@
         function renderResultsView() {
             const seats = eligibleSeats();
             const totalStudents = seats.length;
-            const votedCount = seats.filter(seat => appState.votedSeats?.[seat]).length;
+            const votedCount = (isTwoMode() && twoStage() === 'nominees')
+                ? Math.min(totalStudents, Number(twoRound().firstVotedCount) || 0)
+                : seats.filter(seat => appState.votedSeats?.[seat]).length;
             const rate = totalStudents ? Math.min(100, Math.round((votedCount / totalStudents) * 100)) : 0;
 
             document.getElementById('results-voted-count').textContent = votedCount;
@@ -2066,6 +2264,30 @@
             renderOverviewWall(votedCount, totalStudents, rate);
             const grid = document.getElementById('results-grid');
             const note = document.getElementById('results-allocation-note');
+            if (isTwoMode() && twoStage() === 'nominees') {
+                note.textContent = `第一輪結束（已投 ${votedCount} 人）：以下為各職位被提名人（前 ${twoTopN()} 名，同票並列入圍），等待老師開放第二輪投票。`;
+                note.classList.remove('hidden');
+                const firstVotes = twoRound().firstVotes || {};
+                grid.innerHTML = appState.positions.map(pos => {
+                    const c = COLOR_MAP[pos.color] || COLOR_MAP.indigo;
+                    const keys = twoNomineeKeys(pos.id);
+                    const list = getNomineesArray(pos.id).filter(n => keys.includes(String(n.key)))
+                        .map(n => ({ ...n, votes: Number(firstVotes[pos.id]?.[n.key]) || 0 }))
+                        .sort((a, b) => b.votes - a.votes || Number(a.seat) - Number(b.seat));
+                    return `
+                    <div id="result-card-${pos.id}" class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-11 h-11 rounded-2xl ${c.bg} ${c.text} flex items-center justify-center"><i data-lucide="${pos.icon || 'star'}" class="w-5 h-5"></i></div>
+                            <h3 class="text-lg font-black text-slate-900">${escapeHtml(pos.name)}</h3>
+                        </div>
+                        ${list.length
+                            ? `<div class="flex flex-wrap gap-1.5">${list.map(n => `<span class="nominee-chip ${c.badge}"><span>${n.seat}號 ${escapeHtml(n.name)}</span><span>第一輪 ${n.votes} 票</span></span>`).join('')}</div>`
+                            : '<p class="text-sm text-slate-500">第一輪無人得票，此職位無被提名人。</p>'}
+                    </div>`;
+                }).join('');
+                safeIcons();
+                return;
+            }
             // 投票進行中預設不顯示票數；教師開啟即時公布或進入開票階段才顯示
             if (!resultsRevealed()) {
                 note.classList.add('hidden');
@@ -2094,6 +2316,8 @@
             const allocation = (appState.config.phase === 'results' || isStepMode()) ? allocateOfficers() : {};
             note.textContent = appState.config.phase !== 'results'
                 ? '即時公布中：以下為目前票數與①②高票，投票結束、切到開票階段後才定案當選。'
+                : isTwoMode()
+                ? '兩輪投票開票：第二輪依得票率分配，同一位同學若在多個職位領先，只擔任得票率最高的職位，其餘職位由次高票遞補（平手依票數、再依職位順序）。'
                 : isStepMode()
                 ? '逐職位模式：已當選者不再列入後面的職位，每人最多一個幹部。'
                 : '依得票率分配：同一位同學若在多個職位領先，只擔任得票率最高的職位，其餘職位由次高票遞補（平手依票數、再依職位順序）。';
@@ -2106,7 +2330,8 @@
                     votes: posVotes[n.key] || 0
                 }));
                 const totalPosVotes = allNominees.reduce((sum, n) => sum + n.votes, 0);
-                const nominees = allNominees.filter(n => !isRosterMode() || n.votes > 0)
+                const nominees = allNominees.filter(n => !isRosterMode() || n.votes > 0
+                    || (isTwoMode() && twoStage() !== 'first' && twoNomineeKeys(pos.id).includes(String(n.key))))
                     .sort((a, b) => b.votes - a.votes || (Number(a.seat) || 0) - (Number(b.seat) || 0));
                 const winner = allocation[pos.id] || null;
 
@@ -2419,7 +2644,7 @@
             }
             const votedMap = tieRunoffActive() ? (appState.config.tieRunoff.votedSeats || {}) : appState.votedSeats;
             if (votedMap && votedMap[seat]) {
-                showToast(`${seat} 號同學已經完成${tieRunoffActive() ? '決選' : ''}投票囉，不可重複投票！`, 'error');
+                showToast(`${seat} 號同學已經完成${tieRunoffActive() ? '決選' : isTwoMode() ? (twoStage() === 'first' ? '第一輪' : '第二輪') : ''}投票囉，不可重複投票！`, 'error');
                 return;
             }
 
@@ -2472,6 +2697,15 @@
                 if (checked?.value) selections[pos.id] = checked.value;
                 else if (getBallotNominees(pos.id).length) missing.push(pos.name);
             });
+            const invalid = Object.entries(selections).filter(([posId, key]) =>
+                !getBallotNominees(posId).some(n => String(n.key) === String(key)));
+            if (invalid.length) {
+                showToast('選票已更換（可能已進入下一輪），請重新領票投票', 'warning');
+                appState.currentVoterSeat = null;
+                document.getElementById('voting-ballot-container').classList.add('hidden');
+                renderPhaseBanners();
+                return;
+            }
             if (missing.length) {
                 showToast(`還有職位沒選：${missing.join('、')}，每個職位都要選 1 位才能送出`, 'warning');
                 return;
@@ -2534,7 +2768,7 @@
 
             try {
                 if (isOfflineMode) {
-                    enqueueOp({ type: 'ballot', seat, patch, tieRunoff: inTieRunoff });
+                    enqueueOp({ type: 'ballot', seat, patch, tieRunoff: inTieRunoff, roundKey: roundKey() });
                     applyLocal();
                     showSuccess(true);
                     return;
@@ -2598,6 +2832,19 @@
         };
 
         window.setElectionPhase = async function(phase, skipCheck = false) {
+            if (isTwoMode() && !skipCheck) {
+                if (phase === 'results' && twoStage() === 'second') return finishSecondRound();
+                if (phase === 'results' && twoStage() !== 'done') {
+                    return showToast(twoStage() === 'first' ? '第一輪還沒結束，請先在投票方式區「結束第一輪，產生被提名人」' : '被提名人已產生，請先開放第二輪投票', 'warning');
+                }
+                if (phase === 'voting' && twoStage() === 'nominees') return openSecondRound();
+                if (phase === 'voting' && twoStage() === 'done') {
+                    return showToast('兩輪投票已結束；要重選請先「僅清空選票」', 'warning');
+                }
+                if (phase === 'nomination' && twoStage() !== 'first') {
+                    return showToast('兩輪投票進行中，流程請用投票方式區的按鈕推進', 'warning');
+                }
+            }
             if (phase === 'voting' && !skipCheck) {
                 if (!isOfflineMode) await fetchCloudState(false); // 先抓最新提名名單
                 const empty = appState.positions.filter(p => getNomineesArray(p.id).length === 0).map(p => p.name);
@@ -2669,7 +2916,10 @@
         };
 
         function renderCandidateSettings() {
-            document.getElementById('admin-candidate-mode').value = appState.config.candidateMode || 'nominate';
+            const modeSel = document.getElementById('admin-candidate-mode');
+            modeSel.value = appState.config.candidateMode || 'nominate';
+            modeSel.disabled = isTwoMode();
+            modeSel.title = isTwoMode() ? '兩輪投票第一輪全班都是候選人，固定使用名單' : '';
             const box = document.getElementById('admin-roster');
             const savedRoster = rosterList().slice()
                 .sort((a, b) => Number(a.seat) - Number(b.seat))
@@ -2687,11 +2937,13 @@
 
         async function hasBallots() {
             if (!isOfflineMode) await fetchCloudState(false);
-            return Object.keys(appState.votes).length > 0 || Object.keys(appState.votedSeats).length > 0;
+            return Object.keys(appState.votes).length > 0 || Object.keys(appState.votedSeats).length > 0
+                || (isTwoMode() && twoStage() !== 'first')
+                || Object.keys(appState.config.tieRunoff?.votes || {}).length > 0;
         }
 
         async function saveCandidateConfig(changes, msg) {
-            Object.assign(appState.config, changes, { currentPos: '', winners: {}, runoff: null, tieRunoff: null, roundId: Date.now() });
+            Object.assign(appState.config, changes, { currentPos: '', winners: {}, runoff: null, tieRunoff: null, twoRound: freshTwoRound(twoTopN()), roundId: Date.now() });
             await writeToCloud('config', appState.config, 'PUT');
             renderAll();
             showToast(msg, 'success');
@@ -2718,6 +2970,10 @@
         };
 
         window.setCandidateMode = async function(mode) {
+            if (isTwoMode() && mode !== 'roster') {
+                showToast('兩輪投票第一輪全班都是候選人，候選人來源固定使用名單；要改提名制請先切回單輪', 'warning');
+                return renderCandidateSettings();
+            }
             if (await hasBallots()) {
                 showToast('已經有投票紀錄，請先「僅清空選票」再切換', 'warning');
                 return renderCandidateSettings();
@@ -2739,14 +2995,88 @@
 
         window.setVotingMode = async function(mode) {
             if (!isOfflineMode) await fetchCloudState(false);
-            if (Object.keys(appState.votes).length || Object.keys(appState.votedSeats).length) {
+            if (await hasBallots()) {
                 showToast('已經有投票紀錄，請先「僅清空選票」再切換方式', 'warning');
                 renderRoundPanel();
                 return;
             }
-            Object.assign(appState.config, { votingMode: mode, currentPos: '', winners: {}, runoff: null, tieRunoff: null, roundId: Date.now() });
+            if (mode === 'two' && !rosterList().length) {
+                showToast('兩輪投票第一輪全班都是候選人，請先在上方貼上全班名單並儲存', 'warning');
+                renderRoundPanel();
+                return;
+            }
+            Object.assign(appState.config, {
+                votingMode: mode, currentPos: '', winners: {}, runoff: null, tieRunoff: null,
+                twoRound: freshTwoRound(twoTopN()), roundId: Date.now(),
+                ...(mode === 'two' ? { candidateMode: 'roster', phase: 'nomination' } : {})
+            });
             await writeToCloud('config', appState.config, 'PUT');
             renderAll();
+            if (mode === 'two') showToast('已切換兩輪投票：切到「投票階段」開放第一輪', 'success');
+        };
+
+        window.setTwoTopN = async function(value) {
+            if (!isTwoMode() || twoStage() !== 'first') return renderTwoPanel();
+            const n = [3, 4, 5].includes(Number(value)) ? Number(value) : 4;
+            appState.config.twoRound = { ...twoRound(), topN: n };
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            showToast(`每職位前 ${n} 名入圍（同票並列）`, 'success');
+        };
+
+        window.finishFirstRound = async function() {
+            if (!isTwoMode() || twoStage() !== 'first') return;
+            if (!isOfflineMode) await fetchCloudState(false);
+            if (!isTwoMode() || twoStage() !== 'first') return showToast('第一輪狀態已變更，請重新整理', 'warning');
+            const votedCount = Object.keys(appState.votedSeats || {}).length;
+            if (!votedCount) return showToast('第一輪還沒有任何人投票，不能結束', 'warning');
+            const topN = twoTopN();
+            const nominees = computeTwoNominees(topN, appState.votes);
+            const empty = appState.positions.filter(pos => !nominees[pos.id].length).map(pos => pos.name);
+            appState.config.twoRound = {
+                ...twoRound(), stage: 'nominees', topN, nominees,
+                firstVotes: clone(appState.votes), firstVotedCount: votedCount
+            };
+            appState.votes = {};
+            appState.votedSeats = {};
+            appState.receipts = {};
+            Object.assign(appState.config, { phase: 'voting', tieRunoff: null, roundId: Date.now() });
+            // 單次多路徑寫入：快照被提名人＋清空第一輪票箱一起完成，避免中途有人投進舊票箱
+            await writeToCloud('', {
+                votes: {}, votedSeats: {}, receipts: {},
+                'config/twoRound': clone(appState.config.twoRound),
+                'config/phase': 'voting', 'config/tieRunoff': null,
+                'config/roundId': appState.config.roundId
+            }, 'PATCH');
+            renderAll();
+            switchTab('nomination');
+            showToast(empty.length
+                ? `被提名人已產生；${empty.join('、')}第一輪無人得票、無被提名人`
+                : '第一輪結束，被提名人已產生', empty.length ? 'warning' : 'success');
+        };
+
+        window.openSecondRound = async function() {
+            if (!isTwoMode() || twoStage() !== 'nominees') return;
+            if (!isOfflineMode) await fetchCloudState(false);
+            if (!isTwoMode() || twoStage() !== 'nominees') return showToast('狀態已變更，請重新整理', 'warning');
+            appState.config.twoRound = { ...twoRound(), stage: 'second' };
+            Object.assign(appState.config, { phase: 'voting', roundId: Date.now() });
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            showToast('第二輪投票已開放（只投被提名人）', 'success');
+        };
+
+        window.finishSecondRound = async function() {
+            if (!isTwoMode() || twoStage() !== 'second') return;
+            if (!isOfflineMode) await fetchCloudState(false);
+            if (!isTwoMode() || twoStage() !== 'second') return showToast('狀態已變更，請重新整理', 'warning');
+            if (!Object.keys(appState.votedSeats || {}).length) return showToast('第二輪還沒有任何人投票，不能開票', 'warning');
+            appState.config.twoRound = { ...twoRound(), stage: 'done' };
+            Object.assign(appState.config, { phase: 'results', roundId: Date.now() });
+            await writeToCloud('config', appState.config, 'PUT');
+            renderAll();
+            switchTab('results');
+            showToast('第二輪結束，開票結果已公布', 'success');
         };
 
         window.openRound = async function(confirmed = false) {
@@ -2852,6 +3182,8 @@
                 if (appState.config.winners) delete appState.config.winners[posId];
                 if (appState.config.runoff?.posId === posId) appState.config.runoff = null;
                 if (appState.config.currentPos === posId) appState.config.currentPos = '';
+                if (appState.config.twoRound?.nominees) delete appState.config.twoRound.nominees[posId];
+                if (appState.config.twoRound?.firstVotes) delete appState.config.twoRound.firstVotes[posId];
                 await writeToCloud('positions', appState.positions, 'PUT');
                 await writeToCloud(`nominations/${posId}`, null, 'PUT');
                 await writeToCloud(`votes/${posId}`, null, 'PUT');
@@ -2890,7 +3222,8 @@
         window.exportResultsCSV = function() {
             const allocation = allocateOfficers();
             const winnerLabel = isStepMode() ? '是否當選' : '是否當選（依得票率分配）';
-            let csv = '\uFEFF' + ['職位', '座號', '姓名', '提名次數', '正式得票數', '得票率', winnerLabel].map(csvCell).join(',') + '\n';
+            const twoCols = isTwoMode() ? ['第一輪得票數', '是否被提名'] : [];
+            let csv = '\uFEFF' + ['職位', '座號', '姓名', '提名次數', ...twoCols, isTwoMode() ? '第二輪得票數' : '正式得票數', '得票率', winnerLabel].map(csvCell).join(',') + '\n';
             appState.positions.forEach(pos => {
                 const nominees = getNomineesArray(pos.id);
                 const posVotes = appState.votes[pos.id] || {};
@@ -2899,7 +3232,10 @@
                     const votes = posVotes[n.key] || 0;
                     const rate = total ? `${Math.round((votes / total) * 1000) / 10}%` : '0%';
                     const isWinner = allocation[pos.id]?.key === n.key;
-                    csv += [pos.name, n.seat, n.name, n.count || 1, votes, rate, isWinner ? '當選' : ''].map(csvCell).join(',') + '\n';
+                    const twoVals = isTwoMode()
+                        ? [Number(twoRound().firstVotes?.[pos.id]?.[n.key]) || 0, twoNomineeKeys(pos.id).includes(String(n.key)) ? '被提名' : '']
+                        : [];
+                    csv += [pos.name, n.seat, n.name, n.count || 1, ...twoVals, votes, rate, isWinner ? '當選' : ''].map(csvCell).join(',') + '\n';
                 });
             });
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -3040,7 +3376,7 @@
             const name = (prompt('新班級名稱（例如：高二二班 班級幹部選舉）') || '').trim();
             if (!name) return;
             const id = 'c' + Date.now().toString(36);
-            const config = { ...clone(appState.config), className: name, phase: 'nomination', roster: [], currentPos: '', winners: {}, runoff: null, tieRunoff: null, roundId: Date.now() };
+            const config = { ...clone(appState.config), className: name, phase: 'nomination', roster: [], currentPos: '', winners: {}, runoff: null, tieRunoff: null, twoRound: freshTwoRound(twoTopN()), roundId: Date.now() };
             try {
                 await cloudFetch(`/elections/${id}.json`, 'PUT', {
                     config, positions: clone(appState.positions), nominations: {}, votes: {}, votedSeats: {}, receipts: {}
@@ -3204,7 +3540,7 @@
                 appState.votes = {};
                 appState.votedSeats = {};
                 appState.receipts = {};
-                Object.assign(appState.config, { currentPos: '', winners: {}, runoff: null, tieRunoff: null, roundId: Date.now() });
+                Object.assign(appState.config, { currentPos: '', winners: {}, runoff: null, tieRunoff: null, twoRound: freshTwoRound(twoTopN()), roundId: Date.now() });
                 if (type === 'all') {
                     appState.nominations = {};
                     appState.positions = JSON.parse(JSON.stringify(DEFAULT_POSITIONS));
